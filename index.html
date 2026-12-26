@@ -96,7 +96,8 @@ function damAt(t,o=0){const cx=DB[0]-DA[0],cz=DB[1]-DA[1],L=Math.hypot(cx,cz),nx
 const damLine=[];for(let i=0;i<=24;i++)damLine.push(damAt(i/24).slice(0,2));
 const bank=spline([DB,...pts('1292,100 1300,60 1345,10 1318,-70 1338,-135 1262,-172 1185,-235 1118,-188 1050,-170 1072,-95 1018,-35 1046,12 1032,55'),DA],5);
 const reservoir=[...damLine,...bank.slice(1,-1)];
-const lake=(x,z)=>{let inside=false;for(let i=0,j=reservoir.length-1;i<reservoir.length;j=i++){const[ax,az]=reservoir[i],[bx,bz]=reservoir[j];if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside}return inside};
+const lakeBox=[0,1].map(j=>[Math.min(...reservoir.map(p=>p[j]))-19,Math.max(...reservoir.map(p=>p[j]))+19]),nearLake=(x,z)=>x>lakeBox[0][0]&&x<lakeBox[0][1]&&z>lakeBox[1][0]&&z<lakeBox[1][1];
+const lake=(x,z)=>{if(!nearLake(x,z))return false;let inside=false;for(let i=0,j=reservoir.length-1;i<reservoir.length;j=i++){const[ax,az]=reservoir[i],[bx,bz]=reservoir[j];if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside}return inside};
 
 const clamp=v=>Math.max(0,Math.min(1,v));
 const riverWidth=(x,z)=>(x>X(960)&&z<Z(200)&&z>-150?11:7)+1.3*Math.sin(z*.11+x*.04)+.7*Math.sin(z*.29-x*.17);
@@ -119,7 +120,7 @@ function H(x,z){
  const dr=segDist(x,z,rail);if(dr<30)h=Math.min(h,Math.max(1.9,1.9+(dr-5)*1.5));
  /* the lake bed slopes away from a ragged shore */
  if(lake(x,z))return Math.max(-2,6.7-segDist(x,z,bank)*.75+Math.sin(x*.9)*Math.cos(z*.7)*.25);
- const db=segDist(x,z,bank);if(db<18)h=Math.max(h,db<2.5?6.7+db*.8:1.9+6.8*clamp((18-db)/10));
+ const db=nearLake(x,z)?segDist(x,z,bank):99;if(db<18)h=Math.max(h,db<2.5?6.7+db*.8:1.9+6.8*clamp((18-db)/10));
  const d=segDist(x,z,river), w=riverWidth(x,z);
  if(d<w+4){const k=Math.max(0,(d-w)/4);h=-2.2+(h+2.2)*k}
  return h;
@@ -171,7 +172,7 @@ let groundGeo,groundTex;
   if(h>.15&&h<.7&&slope<2.5)c.set(0x756749);
   if(h<=.15&&h>-1)c.set(0x8a7a55);
   if(lake(x,z)){const d=7-h;c.set(d<.7?0xa8956c:d<2.6?0x7d7052:0x424a3a)}
-  else{const e=segDist(x,z,bank);if(e<2.4)c.set(e<.9?0x6f6450:0xaba48f)}
+  else{const e=nearLake(x,z)?segDist(x,z,bank):99;if(e<2.4)c.set(e<.9?0x6f6450:0xaba48f)}
   if(x>X(985)&&x<X(1385)&&z>Z(320)&&z<Z(625))c.set(0x8d8b83);
   if(x>X(400)&&x<X(880)&&z>Z(250)&&z<Z(660)&&h<2.2&&h>1.6)c.set(0x8f9079);
   if(x>X(590)&&x<X(770)&&z>Z(840)&&z<Z(940))c.set(0xa98f66);
@@ -477,7 +478,7 @@ const winMat=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0xffc766,
 const WX=-200,WZ=-260,WW=400,WD=460;
 const sunDir={value:new V(0,1,0)};
 const info=new Uint8Array(WW*WD*4);
-for(let j=0;j<WD;j++)for(let i=0;i<WW;i++){const x=WX+i+.5,z=WZ+j+.5,still=lake(x,z)||segDist(x,z,bank)<3,d=(still?7:.15)-H(x,z);let fx=0,fz=.12;
+for(let j=0;j<WD;j++)for(let i=0;i<WW;i++){const x=WX+i+.5,z=WZ+j+.5,still=nearLake(x,z)&&(lake(x,z)||segDist(x,z,bank)<3),d=still||segDist(x,z,river)<18?(still?7:.15)-H(x,z):-2;let fx=0,fz=.12;
  if(!still&&d>-2){let m=1e9,w=7;for(let k=1;k<river.length;k++){const[ax,az]=river[k-1],[bx,bz]=river[k],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/l),q=Math.hypot(x-ax-t*dx,z-az-t*dz);if(q<m){m=q;fx=dx/Math.sqrt(l);fz=dz/Math.sqrt(l)}}
   const v=Math.min(1,7.5/riverWidth(x,z))*(1-.5*clamp((m-3)/6));fx*=v;fz*=v}
  info.set([clamp((d+2)/8)*255,(fx*.5+.5)*255,(fz*.5+.5)*255,255],(j*WW+i)*4)}
