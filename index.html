@@ -68,14 +68,16 @@ const roadSrc=[
  /* suburbs */
  '100,600 60,660 50,740 60,840 120,850 190,820 215,790 215,760','60,740 120,750 180,765 270,750 370,740','100,600 130,650 190,640 270,630 360,620','190,640 180,700 180,765','270,630 270,750','130,650 110,690 120,750',
  /* bridges and east side */
- '870,420 915,428 985,430','860,550 915,562 965,590 990,610 1200,630','800,265 850,235 910,225 985,242 1060,262 1110,300','985,430 1000,500 990,610',
+ '870,420 915,428 985,430',
+ /* tarmac out to both ends of the dam road */
+ '800,265 850,235 910,225 985,242 1060,262 1110,300','860,550 915,562 965,590 990,610 1200,630','985,430 1000,500 990,610',
  '1000,500 1100,500 1180,540 1200,630','990,430 1100,400 1180,430 1180,540',
  /* country tracks */
  '480,790 570,790 650,745 690,750 760,720 850,690 920,650 965,590','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010 360,1030 300,1060','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000 1250,1060','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','690,750 800,740 870,735 920,650','1310,830 1400,800 1400,650 1350,590',
  '480,790 440,830 390,870 300,900 200,960 130,1000 100,1050',
- '985,242 960,180 900,110 820,70 700,60 640,90 610,140 570,190 530,240','570,190 480,200 400,190 330,160 270,150 215,140','640,90 720,130 770,140 850,150 910,225',
+ '960,180 900,110 820,70 700,60 640,90 610,140 570,190 530,240','570,190 480,200 400,190 330,160 270,150 215,140','640,90 720,130 770,140 850,150 910,225',
  '330,450 250,400 200,330 140,270 60,275 50,330 90,360 40,460 40,520 100,600','250,400 235,470 200,512 180,515',
- '1110,300 1160,270 1240,250 1310,215 1400,225'
+ '1274,225 1310,215 1400,225'
 ].map(pts);
 
 /* roads never end or meet in the water */
@@ -114,13 +116,22 @@ function land(x,z){
 }
 const pads=[[180,440,19],[212,120,19],[1305,815,15],...'422,95 560,185 293,330 795,50 1240,230 1345,590 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').map(s=>[...s.split(',').map(Number),4])]
  .map(([a,b,r])=>[X(a),Z(b),r,land(X(a),Z(b))]);
-const quays=[[0,12],[0,14],[0,15],[9,2],[9,3],[25,1]].map(([r,i])=>({l:[roadSrc[r][i-1],roadSrc[r][i]],w:r<23?3.3:1.5}));
+const quays=[[0,12],[0,14],[0,15],[9,2],[9,3],[25,1]].map(([r,i])=>({l:[roadSrc[r][i-1],roadSrc[r][i]],w:r<24?3.3:1.5}));
 const quayAt=(x,z)=>{let e=1e9;for(const q of quays)e=Math.min(e,segDist(x,z,q.l)-q.w);return e};
-const DECK=9.66,damRoad=(()=>{const way=p=>spline(p,6),ends=[damAt(0,.4),damAt(1,.4)].map(p=>[p[0],p[1]]);
- const west=way([...pts('960,180 950,140 985,108 1035,93'),ends[0]]),east=way([ends[1],...pts('1291,164 1298,196 1274,225 1240,250')]);
- const climb=(l,up)=>{let d=0;const c=l.map((p,i)=>d+=i?Math.hypot(p[0]-l[i-1][0],p[1]-l[i-1][1]):0),L=c[c.length-1];return l.map((p,i)=>{const t=clamp(((up?c[i]:L-c[i])-2.5)/(L-4.5));return{x:p[0],z:p[1],y:1.92+(DECK-1.92)*(t*.7+t*t*(3-2*t)*.3)}})};
+const DECK=9.66,damRoad=(()=>{
+ /* paved from the town road on one side to the town road on the other; it meets the wall in line with it */
+ const ctl=c=>pts(c).map(riverPush),lead=(t,o)=>{const a=damAt(t,.4),b=damAt(t+o*.02,.4),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return[[a[0]+(a[0]-b[0])/l*7,a[1]+(a[1]-b[1])/l*7],[a[0],a[1]]]};
+ /* even spacing and no sharp kinks, so the edges never fold over each other */
+ const smooth=P=>{const c=[0];for(let i=1;i<P.length;i++)c.push(c[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const L=c[c.length-1],n=Math.ceil(L/1.4),o=[];
+  for(let k=0,i=1;k<=n;k++){const d=L*k/n;while(i<P.length-1&&c[i]<d)i++;const t=clamp((d-c[i-1])/(c[i]-c[i-1]||1));o.push([0,1].map(j=>P[i-1][j]+(P[i][j]-P[i-1][j])*t))}
+  for(let pass=0;pass<14;pass++)for(let k=1;k<o.length-3;k++)o[k]=[0,1].map(j=>o[k][j]*.5+(o[k-1][j]+o[k+1][j])*.25);return o};
+ const west=smooth(spline([...ctl('985,242 960,180 950,140 985,108'),...lead(0,1)],8)),
+  east=smooth(spline([...ctl('1110,300 1160,270 1240,250 1274,225 1298,196 1291,164'),...lead(1,-1)],8));
+ const climb=(l,from)=>{let d=0;const c=l.map((p,i)=>d+=i?Math.hypot(p[0]-l[i-1][0],p[1]-l[i-1][1]):0),L=c[c.length-1],f=riverPush(pts(from)[0]);
+  let s=0,m=1e9;l.forEach((p,i)=>{const q=Math.hypot(p[0]-f[0],p[1]-f[1]);if(q<m){m=q;s=c[i]}});
+  return l.map((p,i)=>{const t=clamp((c[i]-s)/(L-s-1.5));return{x:p[0],z:p[1],y:1.92+(DECK-1.92)*(t*.7+t*t*(3-2*t)*.3)}})};
  const deck=[];for(let i=1;i<24;i++){const[x,z]=damAt(i/24,.4);deck.push({x,z,y:DECK,deck:true})}
- const out=[...climb(west,true),...deck,...climb(east,false)];for(const p of out)if(p.y>DECK-.01)p.deck=true;return out})();
+ const out=[...climb(west,'960,180'),...deck,...climb(east,'1240,250').reverse()];for(const p of out)if(p.y>DECK-.01)p.deck=true;return out})();
 const damPts=damRoad.map(p=>[p.x,p.z]);roadSrc.push(damPts);
 const damBox=[0,1].map(j=>[Math.min(...damPts.map(p=>p[j]))-14,Math.max(...damPts.map(p=>p[j]))+14]);
 /* nearest point of that road: distance, height, and whether it is on the wall itself */
@@ -128,7 +139,19 @@ function damNear(x,z){if(x<damBox[0][0]||x>damBox[0][1]||z<damBox[1][0]||z>damBo
  for(let i=1;i<damRoad.length;i++){const a=damRoad[i-1],b=damRoad[i],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)),q=Math.hypot(x-a.x-t*dx,z-a.z-t*dz);if(q<d){d=q;y=a.y+(b.y-a.y)*t;deck=a.deck&&b.deck}}
  return{d,y,deck}}
 /* cut through the rock and bank up the ground so the road sits on something */
-function H(x,z){const h=H0(x,z),r=damNear(x,z);if(!r||lake(x,z))return h;
+/* country paths are graded, so a short spur of rock is cut through and not climbed over */
+let grade=null;
+function buildGrade(){const g=new Map();roadSrc.forEach((l,ri)=>{if(ri<24||l===damPts)return;const P=[];
+  for(let k=1;k<l.length;k++){const[ax,az]=l[k-1],[bx,bz]=l[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5)||1;for(let j=0;j<n;j++)P.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n])}
+  P.push(l[l.length-1]);const raw=P.map(p=>H0(p[0],p[1]));let y=raw.slice();
+  for(let pass=0;pass<4;pass++){const o=y.slice();for(let i=1;i<y.length-1;i++){const w=Math.min(5,i,y.length-1-i);let t=0;for(let j=i-w;j<=i+w;j++)t+=o[j];y[i]=t/(2*w+1)}}
+  for(let i=1;i<P.length;i++){const[ax,az]=P[i-1],[bx,bz]=P[i];if(raw[i]<1.85||raw[i-1]<1.85||segDist(ax,az,rail)<7)continue;const seg=[ax,az,bx,bz,y[i-1],y[i]];
+   for(let cx=Math.floor((Math.min(ax,bx)-5)/8);cx<=Math.floor((Math.max(ax,bx)+5)/8);cx++)for(let cz=Math.floor((Math.min(az,bz)-5)/8);cz<=Math.floor((Math.max(az,bz)+5)/8);cz++){const key=cx*999+cz;if(!g.has(key))g.set(key,[]);g.get(key).push(seg)}}});
+ return g}
+function H1(x,z){const h=H0(x,z);if(!grade)grade=buildGrade();const c=grade.get(Math.floor(x/8)*999+Math.floor(z/8));if(!c||h<1.85)return h;
+ let d=5,y=h;for(const[ax,az,bx,bz,ya,yb]of c){const dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)),q=Math.hypot(x-ax-t*dx,z-az-t*dz);if(q<d){d=q;y=ya+(yb-ya)*t}}
+ return Math.max(1.86,h+(y-h)*clamp((5-d)/2.6))}
+function H(x,z){const h=H1(x,z),r=damNear(x,z);if(!r||lake(x,z))return h;
  if(r.deck)return Math.min(h,9.2+Math.max(0,r.d-3.6)*1.6);
  const m=Math.max(0,r.d-3.4)*1.3;return Math.min(Math.max(h,r.y-.12-m),r.y-.12+m)}
 function H0(x,z){
@@ -212,8 +235,8 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
    if(H(a[3],a[4])<.8&&!roadSrc.some(o=>o!==line0&&segDist(a[3],a[4],o)<w/2+.6)){box(.35,1,2,0xb8b2a4,a[0][0],a[2],a[0][2],Math.atan2(bx-ax,bz-az));box(.35,1,2,0xb8b2a4,a[1][0],a[2],a[1][2],Math.atan2(bx-ax,bz-az))}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
-roadSrc.forEach((l,i)=>{if(i<23){ribbon(l,5.6,0xaaa597,0,true);ribbon(l,3.4,0x55585c,.02,true)}else if(l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
-const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<d)||segDist(x,z,rail)<d+.6;
+roadSrc.forEach((l,i)=>{if(i<24){ribbon(l,5.6,0xaaa597,0,true);ribbon(l,3.4,0x55585c,.02,true)}else if(l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
+const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+.6;
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
 const boxes=[],props=[],doors=[],signs=[];
@@ -238,7 +261,7 @@ function ground(b,m=0){const c=Math.cos(b.ry),s=Math.sin(b.ry),u=b.w/2+m,v=b.d/2
  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const a=-u+2*u*i/nu,d=-v+2*v*j/nv;out.push([b.x+a*c+d*s,b.z-a*s+d*c])}return out}
 function fault(b,{street=3,track=1.3,slope=1.2,gap=.4}={}){let lo=1e9,hi=-1e9;
  for(const[x,z]of ground(b)){const h=H(x,z);lo=Math.min(lo,h);hi=Math.max(hi,h);
-  if(roadSrc.some((l,i)=>segDist(x,z,l)<(i<23?street:track)))return'road';if(segDist(x,z,rail)<2.6)return'rail';if(lake(x,z))return'water'}
+  if(roadSrc.some((l,i)=>segDist(x,z,l)<(i<24?street:track)))return'road';if(segDist(x,z,rail)<2.6)return'rail';if(lake(x,z))return'water'}
  if(lo<1.55)return'water';if(hi-lo>slope)return'slope';
  if(boxes.some(o=>o!==b&&Math.hypot(o.x-b.x,o.z-b.z)<(o.w+o.d+b.w+b.d)/2+gap&&overlap(b,o,gap)))return'overlap';return''}
 function place(x,z,w,d,ry=0,opts,reach=36){for(let r=0;r<=reach;r+=1.5)for(let i=0,n=r?Math.ceil(r*2):1;i<n;i++){const b={x:x+Math.cos(i/n*6.283)*r,z:z+Math.sin(i/n*6.283)*r,w,d,ry};if(!fault(b,opts))return b}return null}
@@ -378,11 +401,11 @@ const fence=(cx,cz,w,d,col,h=1.2)=>{const c=[[cx-w,cz-d],[cx+w,cz-d],[cx+w,cz+d]
  for(const[a,b]of[[1005,330],[1180,615],[1360,320],[1370,590]]){const t=place(X(a),Z(b),1.8,.6,0,{},14);if(!t)continue;claim(t.x,t.z,1.8,.6,0,'light');const x=t.x,z=t.z;cyl(.18,.25,9,0x55585c,x,1.9,z,6);box(1.8,.8,.5,0xfff2c4,x,10.9,z,0,glass)}
 }
 /* town blocks: each faces its nearest street and stays behind the pavement */
-function streetAngle(x,z){let m=1e9,r=0;for(const l of roadSrc.slice(0,23))for(let i=1;i<l.length;i++){const d=segDist(x,z,[l[i-1],l[i]]);if(d<m){m=d;r=Math.atan2(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1])}}return r}
+function streetAngle(x,z){let m=1e9,r=0;for(const l of roadSrc.slice(0,24))for(let i=1;i<l.length;i++){const d=segDist(x,z,[l[i-1],l[i]]);if(d<m){m=d;r=Math.atan2(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1])}}return r}
 {const t=place(X(565),Z(335),9,9,0,{street:3.2});if(t)building(t.x,t.z,9,9,19,0xd9d6cc,0x8a8a86,0,true)}
 for(let a=398;a<890;a+=17)for(let b=250;b<660;b+=17){
  const x=X(a+rnd()*5),z=Z(b+rnd()*5),w=4.2+rnd()*2,d=4.2+rnd()*2,r=Math.hypot(w,d)/2;
- let ry=streetAngle(x,z)+Math.PI/2;{const off=q=>Math.min(...roadSrc.slice(0,23).map(l=>segDist(x+Math.sin(q)*d,z+Math.cos(q)*d,l)));if(off(ry+Math.PI)<off(ry))ry+=Math.PI}if(H(x,z)>2.2||fault({x,z,w:w+.6,d:d+1.6,ry},{street:3.1,gap:.3})||(x>X(650)&&x<X(805)&&z>Z(335)&&z<Z(462)))continue;
+ let ry=streetAngle(x,z)+Math.PI/2;{const off=q=>Math.min(...roadSrc.slice(0,24).map(l=>segDist(x+Math.sin(q)*d,z+Math.cos(q)*d,l)));if(off(ry+Math.PI)<off(ry))ry+=Math.PI}if(H(x,z)>2.2||fault({x,z,w:w+.6,d:d+1.6,ry},{street:3.1,gap:.3})||(x>X(650)&&x<X(805)&&z>Z(335)&&z<Z(462)))continue;
  const th=5+rnd()*6,flat=rnd()<.45;building(x,z,w,d,th,pick([0xd9b98c,0xb7745a,0xe6dcc2,0x8fa5a0,0xd6a079,0xc9a15f]),pick([0xb4543a,0x6f7378,0x9a958c,0xa4483a]),ry,flat);shop(x,z,w,d,th,ry);detail(x,z,w,d,th,ry,flat);dress(x,z,w,d,th,ry);
 }
 /* suburbs */
@@ -669,7 +692,7 @@ function waterLife(dt,now){const T=now*.001;
 /* road graph for people and cars */
 const nodes=[],key=(x,z)=>{let i=nodes.findIndex(n=>Math.hypot(n.x-x,n.z-z)<3);if(i<0){i=nodes.push({x,z,e:new Set})-1}return i};
 roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]=l[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/5);let prev=key(ax,az);
- for(let k=1;k<=n;k++){const cur=key(ax+(bx-ax)*k/n,az+(bz-az)*k/n);if(cur!=prev){nodes[prev].e.add(cur);nodes[cur].e.add(prev)}if(ri<23)nodes[prev].paved=nodes[cur].paved=true;prev=cur}}});
+ for(let k=1;k<=n;k++){const cur=key(ax+(bx-ax)*k/n,az+(bz-az)*k/n);if(cur!=prev){nodes[prev].e.add(cur);nodes[cur].e.add(prev)}if(ri<24)nodes[prev].paved=nodes[cur].paved=true;prev=cur}}});
 const nearest=(a,b)=>{const x=X(a),z=Z(b);let m=0,md=1e9;nodes.forEach((n,i)=>{const d=Math.hypot(n.x-x,n.z-z);if(d<md){md=d;m=i}});return m};
 const inSquare=n=>n.x>X(668)&&n.x<X(795)&&n.z>Z(395)&&n.z<Z(462);
 function route(a,b,car){const from=new Map([[a,-1]]),q=[a];for(let h=0;h<q.length;h++){const c=q[h];if(c==b)break;for(const n of nodes[c].e)if(!from.has(n)&&!(car&&(inSquare(nodes[n])||!nodes[n].paved))){from.set(n,c);q.push(n)}}
@@ -679,8 +702,8 @@ function route(a,b,car){const from=new Map([[a,-1]]),q=[a];for(let h=0;h<q.lengt
  const px=x=>(x+190)*k,pz=z=>(z+145)/290*Hh;q.lineCap='round';q.lineJoin='round';
  for(const[a,b,w,d,col]of fields){const x=px(X(a)-w/2),y=pz(Z(b)-d/2);q.fillStyle=col;q.fillRect(x,y,w*k,d*k);q.fillStyle='rgba(90,66,20,.35)';for(let i=1.2;i<w-.6;i+=2)q.fillRect(x+i*k,y+4,.55*k,d*k-8)}
  const stroke=(list,w,col,dash=[])=>{q.strokeStyle=col;q.lineWidth=w*k;q.setLineDash(dash.map(v=>v*k));q.beginPath();for(const l of list)l.forEach(([x,z],i)=>q[i?'lineTo':'moveTo'](px(x),pz(z)));q.stroke()};
- const paved=roadSrc.slice(0,23);
- stroke(roadSrc.slice(23).filter(l=>l!==damPts),1.9,'#b3996d');stroke(paved,5.6,'#a9a496');stroke(paved,3.7,'#d8d4c6');stroke(paved,3.4,'#4f5257');
+ const paved=roadSrc.slice(0,24);
+ stroke(roadSrc.slice(24).filter(l=>l!==damPts),1.9,'#b3996d');stroke(paved,5.6,'#a9a496');stroke(paved,3.7,'#d8d4c6');stroke(paved,3.4,'#4f5257');
  const junctions=nodes.filter(n=>n.paved&&n.e.size>2);
  stroke(paved,.14,'#e9e5d5',[1.2,1.4]);
  q.fillStyle='#4f5257';for(const j of junctions){q.beginPath();q.arc(px(j.x),pz(j.z),2.9*k,0,7);q.save();q.clip();stroke(paved,3.4,'#4f5257');q.restore()}
