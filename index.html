@@ -118,6 +118,7 @@ const yardTracks=[siding,spur,loop],trackDist=(x,z)=>Math.min(segDist(x,z,siding
 /* the station stands beside the straight stretch of line */
 const STN={x0:150,x1:179,z0:-14,z1:24},inStation=(x,z,m=0)=>x>STN.x0-m&&x<STN.x1+m&&z>STN.z0-m&&z<STN.z1+m;
 /* the rocky hill beside the avenue, cut level for the lorry depot */
+const HUB={x0:X(1220),x1:X(1334),z0:Z(650),z1:Z(736)},inHub=(x,z,m=0)=>x>HUB.x0-m&&x<HUB.x1+m&&z>HUB.z0-m&&z<HUB.z1+m;
 const DEPOT={x0:X(1068),x1:X(1218),z0:Z(848),z1:Z(978)},inDepot=(x,z,m=0)=>x>DEPOT.x0-m&&x<DEPOT.x1+m&&z>DEPOT.z0-m&&z<DEPOT.z1+m;
 /* terrain */
 const peaks=[[90,60,190,30],[220,130,150,24],[300,230,110,14],[20,330,90,13],[295,350,70,10],[175,450,120,9,.55],[960,40,110,18],[1100,70,120,15],[1390,130,160,24],[1330,40,110,18],[560,180,50,6],[915,290,65,9],[1240,255,75,10],[1340,640,70,10],[1150,860,170,13],[1300,820,100,11,.5],[1130,950,120,11],[140,940,70,7],[920,710,50,4],[30,120,110,20]].map(p=>[X(p[0]),Z(p[1]),p[2]/4,p[3],p[4]||.15]);
@@ -216,6 +217,7 @@ function H0(x,z){
  const dr=Math.min(segDist(x,z,rail),x>135?trackDist(x,z):1e9);if(dr<30)h=Math.min(h,Math.max(1.9,1.9+(dr-5)*1.5));
  {const q=Math.hypot(Math.max(0,STN.x0-x,x-STN.x1),Math.max(0,STN.z0-z,z-STN.z1));if(q<7)h+=(1.9-h)*clamp((7-q)/5)}
  {const q=Math.hypot(Math.max(0,DEPOT.x0-x,x-DEPOT.x1),Math.max(0,DEPOT.z0-z,z-DEPOT.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
+ {const q=Math.hypot(Math.max(0,HUB.x0-x,x-HUB.x1),Math.max(0,HUB.z0-z,z-HUB.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
  /* the lake bed slopes away from a ragged shore */
  if(lake(x,z))return Math.max(-2,6.7-segDist(x,z,bank)*.75+Math.sin(x*.9)*Math.cos(z*.7)*.25);
  const db=nearLake(x,z)?segDist(x,z,bank):99;if(db<18)h=Math.max(h,db<2.5?6.7+db*.8:1.9+6.8*clamp((18-db)/10));
@@ -294,7 +296,7 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
 roadSrc.forEach((l,i)=>{if(i>=PAVED&&l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
-const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||(x>135&&trackDist(x,z)<d+1.2)||inStation(x,z,d)||inDepot(x,z,d)||hwClear(x,z,d);
+const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||(x>135&&trackDist(x,z)<d+1.2)||inStation(x,z,d)||inDepot(x,z,d)||inHub(x,z,d)||hwClear(x,z,d);
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
 const boxes=[],props=[],doors=[],signs=[];
@@ -378,6 +380,7 @@ function shop(x,z,w,d,h,ry){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x
 /* keep the freight yard clear: sidings, crane and container stacks */
 claim(148.2,-34,14.6,38,0,'site');claim(153,-60,10,14,0,'site');
 /* keep the depot ground clear before anything is put down */
+claim((HUB.x0+HUB.x1)/2,(HUB.z0+HUB.z1)/2,HUB.x1-HUB.x0,HUB.z1-HUB.z0,0,'open');
 claim((DEPOT.x0+DEPOT.x1)/2,(DEPOT.z0+DEPOT.z1)/2,DEPOT.x1-DEPOT.x0,DEPOT.z1-DEPOT.z0,0,'open');
  '422,95 560,185 293,330 795,50 1240,230 1270,540 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').forEach(s=>{const[a,b]=s.split(',').map(Number),at=place(X(a),Z(b),4.6,4.6,0,{slope:2.4},32)||{x:X(a),z:Z(b)},x=at.x,z=at.z,y=H(x,z)-.5;claim(x,z,4.6,4.6,0,'tower');
   for(const[i,j]of[[-1,-1],[1,-1],[-1,1],[1,1]])box(.35,8,.35,0x5a4a3a,x+i,y,z+j);box(3.6,2,3.6,0x77736a,x,y+8,z);hip(4.6,4.6,1.6,0x38424c,x,y+10,z);taken.push([x,z,3])});
@@ -449,8 +452,8 @@ const semaphores=[];
  {const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d');q.fillStyle='#f6f1e0';q.beginPath();q.arc(64,64,60,0,7);q.fill();q.lineWidth=7;q.strokeStyle='#222';q.stroke();q.lineWidth=6;q.beginPath();q.moveTo(64,22);q.lineTo(64,64);q.lineTo(92,76);q.stroke();
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;for(const s of[-1,1]){const m=new THREE.Mesh(new THREE.CircleGeometry(.6,24),new THREE.MeshLambertMaterial({map:t}));m.position.set(bx+s*2.73,Y+4.75,bz);m.rotation.y=s*Math.PI/2;scene.add(m)}}
 }
-{ /* lorry depot ground: gravel, kept clear for stage three */
- box(DEPOT.x1-DEPOT.x0,.04,DEPOT.z1-DEPOT.z0,0x8c877c,(DEPOT.x0+DEPOT.x1)/2,1.9,(DEPOT.z0+DEPOT.z1)/2);
+{ /* lorry depot ground: a concrete yard */
+ box(DEPOT.x1-DEPOT.x0,.04,DEPOT.z1-DEPOT.z0,0x9a978e,(DEPOT.x0+DEPOT.x1)/2,1.9,(DEPOT.z0+DEPOT.z1)/2);
 }
 { /* industry */
  const big=(a,b,w,d,h,roof=0x6c7884)=>{let s=null;for(const k of[1,.8,.65,.5]){s=place(X(a),Z(b),w*k,d*k,0,{street:3,track:2,gap:.8},20);if(s)break}if(!s)return;const x=s.x,z=s.z;w=s.w;d=s.d;building(x,z,w,d,h,0xb4ada0,roof,0,true);for(let i=-d/2+1;i<d/2;i+=2)box(w,.35,.5,0x56616c,x,H(x,z)+h+.2,z+i)};
@@ -569,6 +572,56 @@ for(const[a,b,w,d]of fields){const x=X(a),z=Z(b);for(let i=0;i<3;i++){const px=x
 farm(915,102,10,7,4,0xa23b2e,0x6d2a24);{const t=place(X(855),Z(75),4,4,0,{gap:.8},40);if(t){claim(t.x,t.z,4,4,0,'silo');cyl(2,2,11,0xc5c8ca,t.x,1.8,t.z)}}farm(770,140,9,6,3,0xddd5c0,0x8c8982,true);
 for(const[a,b,w,d]of[[660,848,9,5],[630,840,4,5],[625,895,11,8],[680,925,10,5],[735,853,7,4],[1050,695,4,5],[1088,688,7,5],[1085,720,9,5],[1130,727,10,6],[745,150,6,4],[830,65,5,4]])
  farm(a,b,w,d,3.2,0xbdb49c,a==625?0x55704c:0x77736a,a!=625);
+
+/* the industry district: food park, timber yard, workers' hub and lorry depot.
+   Drawn with no throws of the shared dice, so the rest of the valley stays put. */
+{
+ const DK=0x3a3f45,WH=0xe9e5da,WOOD=0xa97c4c;
+ const roofG=(w,d,h,c,x,y,z,alongZ)=>{const sh=new THREE.Shape(),sp=alongZ?w:d,len=alongZ?d:w;sh.moveTo(-sp/2-.35,0);sh.lineTo(sp/2+.35,0);sh.lineTo(0,h);sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:len+.5,bevelEnabled:false});g.translate(0,0,-(len+.5)/2);put(g,c,x,y,z,alongZ?0:Math.PI/2)};
+ /* a shed or works with windows on all sides, a door facing +z and a pitched or flat roof */
+ const hall=(x,z,w,d,h,wall,roof,rise=1.6)=>{const y=H(x,z);box(w,h+.6,d,wall,x,y-.6,z);
+  if(rise)roofG(w,d,rise,roof,x,y+h,z);else{box(w+.3,.3,d+.3,roof,x,y+h,z)}
+  for(let fy=1.1;fy<h-.9;fy+=1.7){for(let u=-w/2+1.1;u<=w/2-1;u+=1.7)for(const k of[-1,1])box(.8,.9,.1,0xf6e2a8,x+u,y+fy,z+k*(d/2+.04),0,glass);
+   for(let v=-d/2+1.1;v<=d/2-1;v+=1.8)for(const k of[-1,1])box(.1,.9,.8,0xf6e2a8,x+k*(w/2+.04),y+fy,z+v,0,glass)}
+  box(1.5,2,.16,DK,x,y,z+d/2+.08)};
+ const name=(text,x,y,z,w,ink='#f4efe0',bg='#23443b')=>{const t=brush(512,96,(q,W,Ht)=>{q.fillStyle=bg;q.fillRect(0,0,W,Ht);q.strokeStyle=ink;q.lineWidth=5;q.strokeRect(5,5,W-10,Ht-10);q.fillStyle=ink;q.font='bold 52px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(text,W/2,Ht/2+3,W-30)},false);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*96/512),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.22}));m.position.set(x,y,z);scene.add(m)};
+ const site=(a,b,w,d,reach=22)=>{for(const k of[1,.85,.72]){const t=place(X(a),Z(b),w*k,d*k,0,{street:2.7,track:1.4,slope:1.3,gap:.5},reach);if(t){claim(t.x,t.z,t.w,t.d,0,'works');taken.push([t.x,t.z,Math.max(t.w,t.d)*.72]);return t}}return null};
+ const silo=(x,z,r,h,c=0xc9ccce)=>{const y=H(x,z);cyl(r,r,h,c,x,y,z,14);put(new THREE.ConeGeometry(r+.1,r*.8,14),0x8b9095,x,y+h+r*.4,z);box(.12,h,.3,DK,x,y,z+r)};
+ const stack=(x,z,h,c=0xa5503c)=>{const y=H(x,z);cyl(.38,.55,h,c,x,y,z,9);cyl(.46,.46,.35,DK,x,y+h,z,9)};
+ let t;
+ /* food park: tea, rice, milk and bread */
+ if(t=site(1045,462,11,8)){const{x,z,w,d}=t,y=H(x,z);hall(x,z,w,d-1,4.6,WH,0x3f7a4a,1.7);for(let i=-w/2+1.5;i<w/2-1;i+=2.4)box(.8,.6,1,0x8b9095,x+i,y+6,z);for(let i=-3;i<=3;i+=1.2)box(.7,.5,.5,0x6b8a3a,x+i,y,z+d/2-.1);name('VALLEY TEA',x,y+3.6,z+(d-1)/2+.14,5)}
+ if(t=site(1095,462,10,8)){const{x,z,w,d}=t,y=H(x,z);hall(x-w*.18,z,w*.6,d-1,4,0xd9c39a,0x8a4a36,1.8);for(const k of[-1.5,1.5])silo(x+w*.33,z+k,1.3,7);for(let i=0;i<5;i++)box(.8,.45,.55,0xe8ddb8,x-w*.4+i*.95,y,z+d/2-.2);name('RICE MILL',x-w*.18,y+3,z+(d-1)/2+.14,4.2,'#fff6d8','#7a3b2a')}
+ if(t=site(1045,508,11,8)){const{x,z,w,d}=t,y=H(x,z);hall(x-w*.14,z,w*.68,d-1.5,3.6,0xf2f4f4,0x3f6296,0);for(const k of[-1.6,1.4]){cyl(1.1,1.1,3.2,0xc7ced4,x+w*.36,y,z+k,14);put(new THREE.SphereGeometry(1.1,12,6),0xc7ced4,x+w*.36,y+3.2,z+k)}
+  for(let i=0;i<5;i++)cyl(.24,.28,.7,0xaab2b8,x-3+i*.62,y,z+d/2-.3,8);name('HILL DAIRY',x-w*.14,y+2.9,z+(d-1.5)/2+.14,4.6,'#1f3f6d','#f2f4f4')}
+ if(t=site(1095,508,9,8)){const{x,z,w,d}=t,y=H(x,z);hall(x,z,w-.5,d-1.6,3.4,0xb4674c,0x4a4f57,1.5);stack(x+w/2-1.3,z-d/2+1.6,7);for(let i=0;i<8;i++)box(w/8,.12,1.1,i%2?0xf4efe2:0xc8563f,x-w/2+w/16+i*w/8,y+2.35,z+(d-1.6)/2+.5);name('BAKERY',x,y+2.9,z+(d-1.6)/2+.14,3.6,'#fff6d8','#6d2a24')}
+ /* timber: sawmill, log stacks, sawn planks and a furniture works */
+ const logs=(x,z,rows,len)=>{const y=H(x,z);for(let r=0;r<rows;r++)for(let i=0;i<rows-r;i++){const g=new THREE.CylinderGeometry(.34,.34,len,8).rotateX(Math.PI/2),px=x+(i-(rows-r-1)/2)*.7;put(g,(i+r)%2?0x7a5434:0x8a6240,px,y+.34+r*.6,z);for(const k of[-1,1])put(new THREE.CircleGeometry(.29,8).rotateY(k<0?Math.PI:0),0xd8b57e,px,y+.34+r*.6,z+k*(len/2+.01))}};
+ if(t=site(1062,668,10,7,30)){const{x,z,w,d}=t,y=H(x,z);for(const i of[-w/2+.3,0,w/2-.3])for(const k of[-d/2+.6,d/2-1.6])box(.3,3.2,.3,0x6b4a34,x+i,y,z+k);roofG(w,d-1.4,1.6,0x8a5a3c,x,y+3.2,z-.5);
+  box(3.6,.7,1,DK,x,y,z-.5);put(new THREE.CylinderGeometry(.75,.75,.08,16).rotateX(Math.PI/2),0xd5d9dc,x+.6,y+1,z-.5);box(5,.45,.45,0x8a6240,x-1.4,y+.75,z-.5);name('SAWMILL',x,y+2.75,z+d/2-1.35,3.4,'#fff6d8','#5a3a22')}
+ if(t=site(1018,678,7,7,30)){const{x,z,d}=t;logs(x-1.4,z,4,d-1.4);logs(x+1.9,z,3,d-2)}
+ if(t=site(1108,672,6,6,30)){const{x,z}=t,y=H(x,z);for(const[i,k,n]of[[-1.6,-1.4,5],[1.4,-1.2,3],[-1.4,1.5,2],[1.5,1.4,4]])for(let j=0;j<n;j++){box(2.4,.16,1.9,j%2?0xd2a86c:0xc4975c,x+i,y+j*.26,z+k);box(.14,.1,1.9,0x6b4a34,x+i-.8,y+j*.26+.16,z+k)}}
+ if(t=site(1100,715,10,7,30)){const{x,z,w,d}=t,y=H(x,z);hall(x,z,w-1,d-1.4,3.8,WOOD,0x55704c,1.8);for(let i=0;i<3;i++){box(.9,.5,.9,0x8a5a34,x+w/2-1.2-i*1.2,y+.1,z+d/2-.2);box(.9,.7,.14,0x8a5a34,x+w/2-1.2-i*1.2,y+.6,z+d/2-.6)}name('FURNITURE',x,y+3.1,z+(d-1.4)/2+.14,4.2,'#fff6d8','#5a3a22')}
+ /* workers' hub, a short walk from the station */
+ box(HUB.x1-HUB.x0,.04,HUB.z1-HUB.z0,0xc4bba6,(HUB.x0+HUB.x1)/2,1.9,(HUB.z0+HUB.z1)/2);for(const i of[126,137.5,149.5])for(const k of[29.5,38,46.5])taken.push([i,k,8]);
+ const bench=(x,z)=>{const y=H(x,z);box(1.6,.14,.7,WOOD,x,y+.7,z);for(const k of[-.6,.6])box(1.6,.12,.3,WOOD,x,y+.45,z+k);for(const i of[-.6,.6])box(.12,.7,.9,DK,x+i,y,z)};
+ {const x=130.5,z=32.5,w=9,d=8,y=H(x,z);hall(x,z-1.4,w-1,d-3.4,3.2,0xe6cfa0,0xa4483a,1.5);for(const i of[-2.4,2.4])bench(x+i,z+d/2-1.1);name('CANTEEN',x,y+2.75,z-1.4+(d-3.4)/2+.14,3.6,'#fff6d8','#8a3a2a')}
+ {const x=144.5,z=32,w=9,d=7,y=H(x,z),f=z+(d-1.4)/2;hall(x,z,w-1,d-1.4,3.6,WH,0x8c9298,0);name('CLINIC',x-.9,y+2.9,f+.14,3,'#1f5c43','#f4f6f4');box(.28,1,.12,0xc8322a,x+1.9,y+2.4,f+.1);box(1,.28,.12,0xc8322a,x+1.9,y+2.76,f+.1)}
+ {const x=130.5,z=43,w=10,d=7,y=H(x,z);hall(x,z,w-1,d-1.4,5,0xc9a15f,0x4a5c6a,1.6);name('TRAINING CENTRE',x,y+4.2,z+(d-1.4)/2+.14,5.6,'#f4efe0','#2d4a73')}
+ {const x=144.5,z=43,w=10,d=6.6,y=H(x,z),f=z+(d-1.6)/2;hall(x,z,w-.6,d-1.6,3,0x8fa5a0,0x5c5f66,0);const u=(w-.6)/3;for(let i=0;i<3;i++){const c=[0xd0463b,0xe8a830,0x2f8f7f][i];box(u-.3,.14,1,c,x-u+i*u,y+2.2,f+.5);box(1.2,1,.1,0xf6e2a8,x-u+i*u+.6,y+.8,f+.06,0,glass)}name('WORKERS SHOPS',x,y+2.78,f+.14,4.8)}
+ /* lorry depot: concrete yard, repair bays, office, fuel pumps and parked lorries */
+ {const y=1.94,wheel=(x,z)=>put(new THREE.CylinderGeometry(.45,.45,.32,10).rotateZ(Math.PI/2),0x17191c,x,y+.45,z);
+  const lorry=(x,z,cab,load)=>{box(1.9,.3,5.6,DK,x,y+.45,z);box(2,1.5,1.5,cab,x,y+.75,z+2.3);box(1.7,.6,.08,0x20303c,x,y+1.45,z+3.06);box(2.05,1.55,3.8,load,x,y+.75,z-.7);for(const k of[2.3,-1.2,-2.3])for(const i of[-.9,.9])wheel(x+i,z+k)};
+  [[89,0x9c2f27,0xd9d6cc],[93,0x2d4a73,0xb4513a],[97,0x3f7a4a,0xd9d6cc],[101,0xd9a520,0x6f7f52]].forEach(([x,c,l])=>{lorry(x,81,c,l);for(const i of[-1.9,1.9])box(.14,.03,7,0xe8e4d4,x+i,y,81)});
+  /* workshop: three open bays facing the yard */
+  const wx=97,wz=104.5;box(19,4.2,.4,0x9aa0a4,wx,1.9,wz+3);for(const i of[-9.4,-3.2,3.2,9.4])box(.5,4.2,6,0x9aa0a4,wx+i,1.9,wz);box(19.8,.35,6.8,0x6c3a30,wx,6.1,wz-.1);
+  lorry(wx-6.2,wz-.2,0xb4513a,0x9a958c);box(2.4,.5,1,0xc8322a,wx,y,wz+2);for(let i=0;i<4;i++)put(new THREE.TorusGeometry(.42,.18,6,12).rotateX(Math.PI/2),0x17191c,wx+7.5,y+.2+i*.34,wz+1);box(1.6,.9,1.8,0xe0a920,wx+5,y,wz+.5);
+  name('LORRY DEPOT  &  REPAIRS',wx,5.55,wz-3.55,9,'#ffe9a8','#23272c');scene.children.at(-1).rotation.y=Math.PI;
+  hall(114.5,103,7,6,3.4,0xd6c9ae,0x4a5c6a,1.4);
+  box(5.5,.25,3.2,0xc8322a,112,5,80.5);for(const i of[-2.4,2.4])box(.2,3.1,.2,DK,112+i,y,80.5);for(const i of[-1,1]){box(.6,1.3,.45,0xd8d4c6,112+i,y,80.5);box(.45,.3,.47,0xc8322a,112+i,y+.85,80.5)}}
+}
 
 /* town square */
 const lampGlow=[];
@@ -1383,7 +1436,7 @@ const marks=[['Valley station',1360,562,14,'The valley\u2019s railway station. A
 ['Monastery',180,440,20,'Built on the crag three centuries ago. Its bell tower can be heard across the town.'],
 ['Radio station',206,95,30,'Valley FM broadcasts from here. On clear nights the signal reaches far past the mountains.'],
 ['Valley Dam',1170,115,16,'It holds the reservoir and powers every lamp in town.'],
-['Industrial yard',1200,450,20,'Containers arrive by rail and leave by road.'],
+['Food park',1070,485,22,'Tea, rice, milk and bread are processed here.'],['Timber yard',1062,690,22,'Logs come in, planks and furniture go out.'],['Workers\u2019 hub',1277,693,22,'Canteen, clinic, training centre and shops, close to the station.'],['Lorry depot',1140,930,20,'Lorries park, refuel and get repaired here.'],['Industrial yard',1200,450,20,'Containers arrive by rail and leave by road.'],
 ['Blossom Lanes',190,690,10,'Quiet curved streets, small gardens and pink trees.'],
 ['North farm',800,120,12,'Golden fields and an old red barn.'],
 ['Ranger camp',670,890,10,'Rangers watch the southern forest from here.'],
@@ -1485,6 +1538,7 @@ function heavens(dt){
  moon.position.set(cam.position.x-Math.cos(a)*600,cam.position.y-el*520,cam.position.z-600);moon.visible=el<0&&wet<.6;
  headMat.color.set(light<.6?0xfff3c0:0x777766);tailMat.color.set(light<.6?0xff3a2a:0x772222);
  if(weather==2&&!calm){nextFlash-=dt;if(nextFlash<0){flash=.25;nextFlash=7+rnd()*12;sound.thunder()}}flash=Math.max(0,flash-dt);if(flash>.12||flash>0&&flash<.06)hemi.intensity+=2.5;
+ for(const m of cloudMats)m.opacity=.95-.8*clamp((cam.position.y-52)/36);
  for(const c of clouds){const d=cam.position.distanceTo(c.position);c.visible=c.visible&&d>85}
 }
 /* sound is made on the spot, so there are no files to download */
