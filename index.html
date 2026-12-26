@@ -26,7 +26,7 @@ button.on{background:var(--accent);color:#1b1b1b}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:center}
 #bar div{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 #time{width:min(340px,80vw);accent-color:var(--accent)}
-#stick{position:fixed;left:22px;bottom:calc(130px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.4);display:none;touch-action:none}
+#stick{position:fixed;left:18px;bottom:calc(130px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.4);display:none;touch-action:none}
 #knob{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:var(--ink);opacity:.8}
 #bar button{padding:9px 11px;font-size:13px}
 </style>
@@ -94,7 +94,7 @@ const roadY=(x,z)=>Math.max(H(x,z),1.9)+.12;
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cc3d8);scene.fog=new THREE.Fog(0x9cc3d8,350,900);
 const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.3,1500);
@@ -134,14 +134,19 @@ function hip(w,d,h,c,x,y,z,ry=0){const g=new THREE.ConeGeometry(Math.SQRT1_2,h,4
  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:tx,color:new THREE.Color(1.25,1.25,1.25)}));m.receiveShadow=true;scene.add(m);
 }
 function ribbon(line,w,c,lift=0){
- const v=[];for(let i=1;i<line.length;i++){const[ax,az]=line[i-1],[bx,bz]=line[i],L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/2),nx=-(bz-az)/L*w/2,nz=(bx-ax)/L*w/2;
-  for(let k=0;k<n;k++){const q=t=>{const x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=roadY(x,z)+lift;return[[x+nx,y,z+nz],[x-nx,y,z-nz],y,x,z]};
+ const v=[];for(let i=1;i<line.length;i++){const[ax,az]=line[i-1],[bx,bz]=line[i],L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/1.2),nx=-(bz-az)/L*w/2,nz=(bx-ax)/L*w/2;
+  for(let k=0;k<n;k++){const q=t=>{const x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=Math.max(roadY(x,z),roadY(x+nx,z+nz),roadY(x-nx,z-nz))+lift;return[[x+nx,y,z+nz],[x-nx,y,z-nz],y,x,z]};
    const a=q(k/n),b=q((k+1)/n);v.push(...a[0],...b[0],...a[1],...a[1],...b[0],...b[1]);
-   if(H(a[3],a[4])<.5&&k%2==0){box(.8,a[2]+2,.8,0x9a958a,a[0][0],-2,a[0][2]);box(.8,a[2]+2,.8,0x9a958a,a[1][0],-2,a[1][2])}
+   if(H(a[3],a[4])<.5&&k%3==0){box(.8,a[2]+2,.8,0x9a958a,a[0][0],-2,a[0][2]);box(.8,a[2]+2,.8,0x9a958a,a[1][0],-2,a[1][2])}
    if(H(a[3],a[4])<.8){box(.35,1,2,0xb8b2a4,a[0][0],a[2],a[0][2],Math.atan2(bx-ax,bz-az));box(.35,1,2,0xb8b2a4,a[1][0],a[2],a[1][2],Math.atan2(bx-ax,bz-az))}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
 roadSrc.forEach((l,i)=>ribbon(l,i<23?3.4:1.8,i<23?0x55585c:0xc2a679,i*.001));
+/* pavements, lane lines and crossings in town */
+roadSrc.slice(0,14).forEach((l,i)=>{ribbon(l,5.4,0xaaa597,-.05-i*.0005);
+ for(let j=1;j<l.length;j++){const[ax,az]=l[j-1],[bx,bz]=l[j],L=Math.hypot(bx-ax,bz-az),ry=Math.atan2(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L;
+  for(let d=3;d<L-2;d+=2.6){const x=ax+ux*d,z=az+uz*d;box(.14,.03,1.1,0xe9e5d5,x,roadY(x,z)+.01,z,ry)}
+  if(L>9)for(const d of[2.6,L-2.6])for(let k=-1.35;k<=1.4;k+=.55){const x=ax+ux*d-uz*k,z=az+uz*d+ux*k;box(.3,.035,1.5,0xf4f1e6,x,roadY(x,z)+.015,z,ry)}}});
 const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<d);
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 
@@ -153,6 +158,15 @@ function building(x,z,w,d,h,wall,roof,ry=0,flat=false){
   for(let u=-w/2+.9;u<=w/2-.8;u+=1.5){const lz=side*(d/2+.03);box(.65,.85,.08,0x2c3a48,x+u*c+lz*s,y+fy,z-u*s+lz*c,ry,glass)}
   for(let u=-d/2+.9;u<=d/2-.8;u+=1.5){const lx=side*(w/2+.03);box(.08,.85,.65,0x2c3a48,x+lx*c+u*s,y+fy,z-lx*s+u*c,ry,glass)}}
  taken.push([x,z,Math.max(w,d)*.6]);
+}
+function detail(x,z,w,d,h,ry,flat){const y=H(x,z)-.2,s=Math.sin(ry),c=Math.cos(ry),at=(u,v)=>[x+u*c+v*s,z-u*s+v*c];
+ const P=(bw,bh,bd,col,u,yy,v)=>{const[px,pz]=at(u,v);box(bw,bh,bd,col,px,y+yy,pz,ry)};
+ P(1,1.7,.18,0x4a2f22,0,0,d/2+.06);P(1.4,.15,.7,0x9b968a,0,0,d/2+.35);P(1.4,.14,.35,0xefe7d6,0,1.75,d/2+.12);
+ P(w+.2,.35,d+.2,0x857f74,0,0,0);
+ for(let fy=1;fy<h-.6;fy+=1.6)for(const k of[-1,1])for(let u=-w/2+.9;u<=w/2-.8;u+=1.5)P(.85,.1,.22,0xf2ecdd,u,fy-.5,k*(d/2+.08));
+ if(!flat){P(.6,1.9,.6,0x8c4a38,w*.25,h+.2,-d*.15);P(.75,.18,.75,0x555555,w*.25,h+2.1,-d*.15)}
+ else{const[px,pz]=at(-w*.25,-d*.2);cyl(.8,.8,1.3,0x8b8f94,px,y+h+.9,pz,10);for(const k of[-1,1]){P(w,.45,.15,0xd8d2c4,0,h+.4,k*d/2);P(.15,.45,d,0xd8d2c4,k*w/2,h+.4,0)}}
+ if(h>7&&rnd()<.6)for(let fy=3.6;fy<h-1.6;fy+=3.2){P(w*.55,.14,.8,0xd5cfc2,0,fy-.6,d/2+.4);P(w*.55,.5,.07,0x2f353a,0,fy-.46,d/2+.78)}
 }
 function shop(x,z,w,d,h){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x3d5a98,0x7a4a7c]);
  for(const k of[-1,1]){box(w*.86,1.3,.15,0x33261e,x,y,z+k*(d/2+.06));box(w*.95,.18,1.1,a,x,y+1.45,z+k*(d/2+.5));box(w*.3,1,.2,0xffd58a,x-w*.2,y+.15,z+k*(d/2+.1),0,glass)}
@@ -204,13 +218,15 @@ function shop(x,z,w,d,h){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x3d5
 for(let a=405;a<880;a+=36)for(let b=255;b<655;b+=36){
  const x=X(a+rnd()*8),z=Z(b+rnd()*8),w=5+rnd()*2.5,d=5+rnd()*2.5;
  if(H(x,z)>2.2||H(x,z)<1.6||nearRoad(x,z,Math.max(w,d)*.55+1.2)||!free(x,z,3.4)||(x>X(640)&&x<X(815)&&z>Z(320)&&z<Z(450)))continue;
- const th=5+rnd()*6;building(x,z,w,d,th,pick([0xd9b98c,0xb7745a,0xe6dcc2,0x8fa5a0,0xd6a079,0xc9a15f]),pick([0xb4543a,0x6f7378,0x9a958c,0xa4483a]),0,rnd()<.55);shop(x,z,w,d,th);
+ const th=5+rnd()*6,flat=rnd()<.45;building(x,z,w,d,th,pick([0xd9b98c,0xb7745a,0xe6dcc2,0x8fa5a0,0xd6a079,0xc9a15f]),pick([0xb4543a,0x6f7378,0x9a958c,0xa4483a]),0,flat);shop(x,z,w,d,th);detail(x,z,w,d,th,0,flat);
 }
 building(X(565),Z(335),9,9,19,0xd9d6cc,0x8a8a86,0,true);
 /* suburbs */
 for(let a=40;a<390;a+=34)for(let b=585;b<870;b+=33){
  const x=X(a+rnd()*8),z=Z(b+rnd()*8);if(H(x,z)>2.3||H(x,z)<1.6||nearRoad(x,z,4.2)||!free(x,z,3))continue;
  building(x,z,4+rnd(),4.5,2.6+rnd()*.8,pick([0xf0e6d2,0xe2cfb0,0xd5dcdc,0xf3efe6]),pick([0xa4483a,0x5c5f66,0x8a5140]),rnd()<.5?0:1.57);
+ {const y=H(x,z);box(1,1.5,.2,0x5a3a28,x,y-.1,z+2.45);box(.5,1.6,.5,0x8c4a38,x+1.2,y+3,z-.8);
+  for(let i=-3.4;i<=3.4;i+=.7){box(.12,.6,.12,0xf4f1e8,x+i,y,z+3.9);box(.12,.6,.12,0xf4f1e8,x+i,y,z-3.9)}}
  if(rnd()<.3){box(2.6,.25,1.8,0xf0ece0,x+4,H(x,z)-.1,z+2);box(2.2,.3,1.4,0x49bcd8,x+4,H(x,z)-.08,z+2)}
 }
 /* farms and camp */
@@ -403,11 +419,13 @@ const cv=renderer.domElement;
 cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];if(mode=='walk')look={id:e.pointerId,x:e.clientX,y:e.clientY}});
 addEventListener('pointermove',e=>{if(look&&e.pointerId==look.id&&mode=='walk'){yaw+=(e.clientX-look.x)*.005;pitch=Math.max(-.8,Math.min(.8,pitch+(e.clientY-look.y)*.004));look.x=e.clientX;look.y=e.clientY}});
 addEventListener('pointercancel',()=>look=null);
+let goTo=null;const caster=new THREE.Raycaster(),floor=new THREE.Plane(new V(0,1,0),-2);
 cv.addEventListener('pointerup',e=>{look=null;if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
  let best=null,bd=34;for(const p of folk){const s=toScreen(p.mesh.position.clone().setY(p.mesh.position.y+1));if(s&&p.mesh.visible){const d=Math.hypot(s[0]-e.clientX,s[1]-e.clientY);if(d<bd){bd=d;best=p}}}
  if(best){if(mode=='walk'){sel=best}else select(best);return}
  let m=null,md=50;for(const k of marks){const s=toScreen(k.p);if(s){const d=Math.hypot(s[0]-e.clientX,s[1]-e.clientY);if(d<md){md=d;m=k}}}
  if(m){follow=sel=null;card(m.n,m.story)}
+ else if(mode=='walk'){caster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);const hit=caster.ray.intersectPlane(floor,new V());if(hit&&hit.distanceTo(cam.position)<90)goTo=hit}
 });
 const stick={x:0,y:0,id:null};
 const setStick=e=>{const r=$('stick').getBoundingClientRect();let x=(e.clientX-r.left-52)/40,y=(e.clientY-r.top-52)/40,l=Math.max(1,Math.hypot(x,y));stick.x=x/l;stick.y=y/l;$('knob').style.transform=`translate(${stick.x*34}px,${stick.y*34}px)`};
@@ -436,8 +454,8 @@ function step(dt,now){
   for(const p of folk){plan(p,clock);const moving=!p.chat&&p.path.length>0;move(p,moving?dt*3.2:0);animate(p,dt,moving);p.mesh.visible=p.path.length>0||p.goal!=p.home||clock>6&&clock<22}
   for(const c of cars){if(!c.path.length)c.path=route(c.at,nearest(100+rnd()*1150,230+rnd()*420),true);
    const fx=Math.sin(c.mesh.rotation.y),fz=Math.cos(c.mesh.rotation.y),ahead=(x,z)=>{const dx=x-c.x,dz=z-c.z,f=dx*fx+dz*fz;return f>.2&&f<4.5&&Math.abs(dx*fz-dz*fx)<1.5};
-   const blocked=folk.some(p=>p.mesh.visible&&ahead(p.x,p.z))||(mode=='walk'&&ahead(me.x,me.z));
-   c.wait=blocked?(c.wait||0)+dt:0;move(c,blocked&&c.wait<5?0:dt*c.v)}
+   const blocked=cars.some(o=>o!==c&&Math.cos(o.mesh.rotation.y-c.mesh.rotation.y)>.5&&ahead(o.x,o.z))||folk.some(p=>p.mesh.visible&&ahead(p.x,p.z))||(mode=='walk'&&ahead(me.x,me.z));
+   c.wait=blocked?(c.wait||0)+dt:0;move(c,blocked&&c.wait<5?0:dt*c.v);c.mesh.position.x+=fz*.75;c.mesh.position.z-=fx*.75}
   const head=(now*.012)%(total+60);train.forEach((m,i)=>{const q=onRail(head-i*5.8);m.visible=!!q;if(q){m.position.set(q[0],roadY(q[0],q[1])+1.4,q[1]);m.rotation.y=q[2]}});
   foam.forEach((f,i)=>{const u=(f.userData.u+now*.00045)%1,o=f.userData.o;f.position.set(X(1163+o*30)-u*1.5,7-u*7,Z(115+o*8)+2.8+u*4)});
   const p=wg.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,x>X(1040)&&z<Z(120)?-1:Math.sin(x*.4+now*.002)*.12+Math.cos(z*.5+now*.0015)*.12)}p.needsUpdate=true;
@@ -445,10 +463,12 @@ function step(dt,now){
  sky();gloom(dt);if(!paused)scenery(dt,now);
  if(mode=='walk'){
   const f=-stick.y+(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0),r=stick.x+(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0);
-  const nx=me.x+(-Math.sin(yaw)*f+Math.cos(yaw)*r)*dt*9,nz=me.z+(-Math.cos(yaw)*f-Math.sin(yaw)*r)*dt*9;
+  let vx=-Math.sin(yaw)*f+Math.cos(yaw)*r,vz=-Math.cos(yaw)*f-Math.sin(yaw)*r;
+  if(f||r)goTo=null;else if(goTo){const dx=goTo.x-me.x,dz=goTo.z-me.z,d=Math.hypot(dx,dz);if(d<1)goTo=null;else{vx=dx/d;vz=dz/d}}
+  const nx=me.x+vx*dt*9,nz=me.z+vz*dt*9;
   const ok=(x,z)=>(H(x,z)>.6||nearRoad(x,z,1.8))&&free(x,z,-1)&&Math.abs(x)<180&&Math.abs(z)<135,stuck=!ok(me.x,me.z);
   if(stuck||ok(nx,me.z))me.x=nx;if(stuck||ok(me.x,nz))me.z=nz;
-  if(f||r)bob+=dt*9;
+  if(vx||vz)bob+=dt*9;
   eye+=(roadY(me.x,me.z)-eye)*Math.min(1,dt*8);cam.position.set(me.x,eye+2.2+Math.sin(bob)*.07,me.z);cam.rotation.set(pitch,yaw,0,'YXZ');
  }else{
   if(follow){const d=new V(follow.x,roadY(follow.x,follow.z),follow.z).sub(ctl.target).multiplyScalar(Math.min(1,dt*4));ctl.target.add(d);cam.position.add(d)}
@@ -467,8 +487,13 @@ const boot=d=>{if(d?.clock!=null)clock=d.clock};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 /* start everyone partway into their morning */
 for(const p of folk){plan(p,clock);move(p,20+rnd()*120)}
+/* keep it smooth: lower the resolution if frames are slow, raise it again when there is room */
+const maxPR=Math.min(devicePixelRatio,1.75);let pr=maxPR,frames=0,since=performance.now(),shadowAt=-9,shadowWet=0;
+function tune(now){if(Math.abs(clock-shadowAt)>.1||Math.abs(wet-shadowWet)>.05){shadowAt=clock;shadowWet=wet;renderer.shadowMap.needsUpdate=true}
+ if(++frames<60)return;const fps=frames*1000/(now-since);frames=0;since=now;
+ const want=fps<34?Math.max(.8,pr-.2):fps>55?Math.min(maxPR,pr+.1):pr;if(want!=pr){pr=want;renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight)}}
 let last=performance.now();
-renderer.setAnimationLoop(now=>{step(Math.max(0,Math.min(.05,(now-last)/1000)),now);last=now});
+renderer.setAnimationLoop(now=>{tune(now);step(Math.max(0,Math.min(.05,(now-last)/1000)),now);last=now});
 $('status').style.display='none';
 window.__valley={look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
 </script>
