@@ -73,11 +73,11 @@ const roadSrc=[
  /* tarmac out to both ends of the dam road */
  '800,265 850,235 910,225 985,242 1060,262 1110,300','860,550 915,562 965,590 990,610','985,430 1000,500 990,610',
  /* link roads from the two highway exits */
- '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103','990,610 1060,660 1140,720 1200,800 1250,900 1264,991 1264,1103',
+ '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103','990,610 1060,660 1140,720 1200,800 1240,860 1264,920 1264,991 1264,1103',
  '990,610 1200,630','390,740 420,770 480,790',
  '1000,500 1100,500 1180,540 1200,630','990,430 1100,400 1180,430 1180,540',
  /* country tracks */
- '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','690,750 800,740 870,735 920,650','1310,830 1400,800 1400,650 1350,590',
+ '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','1310,830 1400,800 1400,650 1350,590',
  '480,790 440,830 390,870 300,900 200,960 130,1000',
  '960,180 900,110 820,70 700,60 640,90 610,140 570,190 530,240','570,190 480,200 400,190 330,160 270,150 215,140','640,90 720,130 770,140 850,150 910,225',
  '330,450 250,400 200,330 140,270 60,275 50,330 90,360 40,460 40,520 100,600','250,400 235,470 200,512 180,515',
@@ -91,6 +91,8 @@ roadSrc.forEach(l=>l.forEach((p,i)=>l[i]=riverPush(p)));
 river.push(...pts('150,1400 80,1800'));
 /* smooth curves through points */
 const spline=(P,n=4)=>{const out=[];for(let i=0;i<P.length-1;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[i+1],d=P[Math.min(P.length-1,i+2)];for(let k=0;k<n;k++){const t=k/n;out.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t)))}}out.push(P[P.length-1]);return out};
+for(const i of[PAVED-2,PAVED-1]){const P=roadSrc[i],o=[P[0]];for(let k=1;k<P.length;k++){const[ax,az]=P[k-1],[bx,bz]=P[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5)||1;for(let j=1;j<=n;j++)o.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n])}
+ for(let pass=0;pass<40;pass++)for(let k=1,prev=o[0];k<o.length-1;k++){const cur=o[k];o[k]=[0,1].map(j=>cur[j]*.5+(prev[j]+o[k+1][j])*.25);prev=cur}roadSrc[i]=o}
 river.unshift([X(1174),Z(106)]);river.splice(0,river.length,...spline(river,3));
 const rail=pts('1800,-220 1520,40 1440,150 1393,225 1360,260 1345,310 1365,370 1405,430 1420,500 1415,570 1440,640 1540,700 1850,800');
 /* terrain */
@@ -163,11 +165,11 @@ const HZ=126,EXITS=[0,135],RIVX=-103,PORTAL=221;
 const hwLine=(()=>{const c=spline([[-262,126],[-222,126],[-170,126],[-120,125],[-60,127.5],[0,126],[65,124.5],[135,126],[185,126.5],[222,126],[262,126]],24),out=[];
  const rise=(x,at,full,run)=>{const t=clamp((full+run-Math.abs(x-at))/run);return t*t*(3-2*t)};
  for(let x=-PORTAL-2,i=0;x<=PORTAL+2;x+=2){while(c[i+1][0]<x)i++;const[a,b]=[c[i],c[i+1]],z=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]||1);
-  out.push({x,z,y:2+Math.max(3.4*rise(x,EXITS[0],16,30),3.4*rise(x,EXITS[1],16,30),2.6*rise(x,RIVX,17,22))})}return out})();
+  out.push({x,z,y:2+Math.max(3.4*rise(x,EXITS[0],12,26),3.4*rise(x,EXITS[1],12,26),2.6*rise(x,RIVX,17,22))})}return out})();
 const hwAt=x=>hwLine[Math.max(0,Math.min(hwLine.length-1,Math.round((x-hwLine[0].x)/2)))];
 /* four one-way slip roads at each exit; d is +1 for eastbound (north side), -1 for westbound */
 const SLIPS=[];for(const xi of EXITS)for(const d of[1,-1])for(const kind of['off','on']){
- const s=(kind=='off'?-1:1)*d,q=[[50,3.5],[37,6.6],[23,11.4],[9,13.8],[0,14]].map(([a,b])=>{const x=xi+s*a;return[x,hwAt(x).z-d*b]});
+ const s=(kind=='off'?-1:1)*d,q=[[66,3.9],[58,5.7],[47,6],[37,8.2],[25,11.6],[12,13.7],[0,14]].map(([a,b])=>{const x=xi+s*a;return[x,hwAt(x).z-d*b]});
  if(kind=='on')q.reverse();
  SLIPS.push({xi,d,kind,l:spline(q,6)})}
 let hwGrid=null;
@@ -863,7 +865,7 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
  const disc=(p,r,lift,c)=>{const g=new THREE.CircleGeometry(r,20);g.rotateX(-Math.PI/2);put(g,c,p.x,p.y+lift,p.z,0,B)};
  const near=(x,z,except,d)=>ways.some(o=>o!==except&&segDist(x,z,o.l)<d);
  /* is this spot on the asphalt of some other stretch of road (another road, or this one coming back) */
- const covered=(x,z,w,at,d)=>ways.some(o=>o.S.some(q=>(o!==w||Math.abs(q.at-at)>5)&&Math.abs(q.a.x-x)<6&&Math.abs(q.a.z-z)<6&&segDist(x,z,[[q.a.x,q.a.z],[q.b.x,q.b.z]])<d));
+ const covered=(x,z,w,at,d)=>(z>100&&SLIPS.some(sl=>Math.abs(x-sl.xi)<8&&segDist(x,z,sl.l)<1.7))||ways.some(o=>o.S.some(q=>(o!==w||Math.abs(q.at-at)>5)&&Math.abs(q.a.x-x)<6&&Math.abs(q.a.z-z)<6&&segDist(x,z,[[q.a.x,q.a.z],[q.b.x,q.b.z]])<d));
  const junctions=nodes.filter(n=>n.paved&&[...n.e].filter(j=>nodes[j].paved).length>2);
  const inJunction=(x,z,d)=>junctions.some(j=>Math.hypot(j.x-x,j.z-z)<d);
  const pave=[],tar=[],line=[];
@@ -873,7 +875,7 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
     for(let h=0;h<3;h++){const m=t=>({x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t,z:s.a.z+(s.b.z-s.a.z)*t}),a=m(h/3),b=m((h+1)/3),mix=t=>[s.na[0]+(s.nb[0]-s.na[0])*t,s.na[1]+(s.nb[1]-s.na[1])*t];
      if(!covered((a.x+b.x)/2+s.nx*k,(a.z+b.z)/2+s.nz*k,w,s.at+s.L*h/3,1.85))quad(line,a,b,mix(h/3),mix((h+1)/3),k,.06,TOP+.085)}}
    if(s.corner||i==0){disc(s.a,2.7,TOP-.004,0xaaa597);disc(s.a,1.8,TOP+.066,0x4f5257)}
-   if(i==S.length-1){disc(s.b,2.7,TOP-.004,0xaaa597);disc(s.b,1.8,TOP+.066,0x4f5257)}});
+   if(i==S.length-1&&s.b.z<136){disc(s.b,2.7,TOP-.004,0xaaa597);disc(s.b,1.8,TOP+.066,0x4f5257)}});
   /* dashed centre line, measured along the whole road so the rhythm never breaks */
   for(const s of S)for(let d=Math.ceil(s.at/2.4)*2.4;d<s.at+s.L;d+=2.4){const t=(d-s.at)/s.L,x=s.a.x+(s.b.x-s.a.x)*t,z=s.a.z+(s.b.z-s.a.z)*t,y=s.a.y+(s.b.y-s.a.y)*t;
    if(!inJunction(x,z,2.6)&&!covered(x,z,w,d,1.9))box(.13,.02,1.1,0xeeeae0,x,y+TOP+.075,z,Math.atan2(s.ux,s.uz),B)}
@@ -894,7 +896,7 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
  /* solid abutments where the dam meets the hillsides */
  for(const t of[0,1]){const[x,z]=damAt(t,.4);put(new THREE.CylinderGeometry(3,3.4,DECK+1.6,16),0x9d998e,x,(DECK+1.6)/2-2,z,0,B)}
  /* cul-de-sacs end in a turning circle */
- for(const n of nodes)if(n.paved&&n.e.size==1){const p={x:n.x,y:Math.max(H(n.x,n.z),1.9)+.02,z:n.z};disc(p,4,TOP-.002,0xaaa597);disc(p,2.9,TOP+.068,0x4f5257)}
+ for(const n of nodes)if(n.paved&&n.e.size==1&&n.z<100){const p={x:n.x,y:Math.max(H(n.x,n.z),1.9)+.02,z:n.z};disc(p,4,TOP-.002,0xaaa597);disc(p,2.9,TOP+.068,0x4f5257)}
  /* zebra crossings: only in town, on a clear straight arm, a little back from the junction */
  const done=[];
  for(const j of junctions){const a=j.x*4+724,b=j.z*4+543;if(a<300||a>880||b<250||b>640)continue;
@@ -907,10 +909,19 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
 { const B=[],ribbonQ=(v,P,off,half,lift)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=p=>p.n,e=(p,u)=>[p.x+p.n[0]*(off+u),p.y+lift,p.z+p.n[1]*(off+u)];v.push(...e(a,-half),...e(a,half),...e(b,-half),...e(a,half),...e(b,half),...e(b,-half))}};
  const normals=P=>P.forEach((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;p.n=[-(b.z-a.z)/l,(b.x-a.x)/l]});
  const emit=(v,c)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0,0,B)};
- const base=[],tar=[],line=[],sb=[],st=[];
- normals(hwLine);ribbonQ(base,hwLine,0,5.4,.04);for(const k of[-1,1]){ribbonQ(tar,hwLine,k*2.5,2.1,.09);for(const e of[.62,4.38])ribbonQ(line,hwLine,k*e,.07,.105)}
- for(const sl of SLIPS){const P=sl.l.map(([x,z])=>({x,z,y:2}));normals(P);ribbonQ(sb,P,0,1.9,.02);ribbonQ(st,P,0,1.35,.065);for(const e of[-1.2,1.2])ribbonQ(st.line||(st.line=[]),P,e,.06,.08)}
- emit(base,0x9d9a90);emit(sb,0xaaa597);emit(st,0x4f5257);emit(st.line,0xd8d4c6);emit(tar,0x3d4044);emit(line,0xe4e0d0);
+ const base=[],tar=[],line=[],sb=[],st=[],sl_=[];
+ /* how far out from the centre line a slip road is here, on one side */
+ const slipOff=(x,d)=>{for(const sl of SLIPS)if(sl.d==d)for(const[px,pz]of sl.l)if(Math.abs(px-x)<1.6){const o=(hwAt(px).z-pz)*d;if(o>0&&o<7.6)return o}return 0};
+ normals(hwLine);ribbonQ(base,hwLine,0,5.4,.036);for(const k of[-1,1]){ribbonQ(tar,hwLine,k*2.5,2.1,.09);ribbonQ(line,hwLine,k*.62,.07,.105)}
+ /* the outer edge line turns into a broken line where traffic joins or leaves */
+ for(let i=1;i<hwLine.length;i++){const P=[hwLine[i-1],hwLine[i]],x=(P[0].x+P[1].x)/2;for(const d of[1,-1]){const k=-d*4.45;
+   if(!slipOff(x,d))ribbonQ(line,P,k,.07,.105);else if(i%2)ribbonQ(line,P,k,.12,.106)}}
+ for(const sl of SLIPS){const P=sl.l.map(([x,z])=>({x,z,y:2}));normals(P);ribbonQ(sb,P,0,1.9,.03);ribbonQ(st,P,0,1.4,.088);
+  for(let i=1;i<P.length;i++){const seg=[P[i-1],P[i]];for(const e of[-1.25,1.25]){const x=(seg[0].x+seg[1].x)/2,p=seg[0],z=(seg[0].z+seg[1].z)/2+p.n[1]*e,off=(hwAt(x).z-z)*sl.d;
+    if(off>4.7&&Math.abs(x-sl.xi)>2.9)ribbonQ(sl_,seg,e,.06,.1)}}}
+ emit(base,0x9d9a90);emit(sb,0x9d9a90);emit(st,0x3d4044);emit(sl_,0xe4e0d0);emit(tar,0x3d4044);emit(line,0xe4e0d0);
+ /* give-way bars where the link roads meet the slips */
+ for(const xi of EXITS)for(const d of[1,-1]){const z=hwAt(xi).z-d*14;for(const k of d>0?[-1,1]:[-1])box(1.5,.02,.28,0xeeeae0,xi+k*.9,2.14,z+k*2.3,0,B)}
  hwLine.forEach((b,i)=>{if(!i)return;const a=hwLine[i-1],x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=(a.y+b.y)/2,L=Math.hypot(b.x-a.x,b.z-a.z)+.1,ry=Math.atan2(b.x-a.x,b.z-a.z),br=a.br||b.br;
   /* central barrier, lane dashes, and rails wherever the road is up in the air */
   box(.3,.75,L,0xc9c6bc,x,y+.06,z,ry,B);
