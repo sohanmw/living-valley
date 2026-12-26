@@ -80,7 +80,7 @@ const roadSrc=[
  '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103','990,610 1060,660 1140,720 1200,800 1240,860 1264,920 1264,991 1264,1103',
  '390,740 420,770 480,790',
  /* country tracks */
- '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','1310,830 1400,800 1400,650 1350,590',
+ '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1202,700 1200,760','1310,830 1400,800 1400,650 1350,590',
  '480,790 440,830 390,870 300,900 200,960 130,1000',
  '960,180 900,110 820,70 700,60 640,90 610,140 570,190 530,240','570,190 480,200 400,190 330,160 270,150 215,140','640,90 720,130 770,140 850,150 910,225',
  '330,450 250,400 200,330 140,270 60,275 50,330 90,360 40,460 40,520 100,600','250,400 235,470 200,512 180,515',
@@ -107,6 +107,14 @@ river.unshift([X(1174),Z(106)]);river.splice(0,river.length,...spline(river,3));
 /* laid out as straights, then eased into curves so the track never wobbles */
 const rail=(()=>{const P=pts('1800,-220 1520,40 1440,150 1393,225 1360,260 1345,310 1365,370 1422,460 1422,640 1470,700 1560,735 1850,810'),o=[P[0]];for(let k=1;k<P.length;k++){const[ax,az]=P[k-1],[bx,bz]=P[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/3.5)||1;for(let j=1;j<=n;j++)o.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n])}
  for(let pass=0;pass<14;pass++)for(let k=1,prev=o[0];k<o.length-1;k++){const cur=o[k];o[k]=[0,1].map(j=>cur[j]*.5+(prev[j]+o[k+1][j])*.25);prev=cur}return o})();
+/* freight sidings north of the station, and a passing loop behind the platform */
+const nearestOnRail=q=>rail.reduce((b,p)=>Math.hypot(p[0]-q[0],p[1]-q[1])<Math.hypot(b[0]-q[0],b[1]-q[1])?p:b);
+const eased=l=>{const o=[l[0]];for(let k=1;k<l.length;k++){const[ax,az]=l[k-1],[bx,bz]=l[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/2.5)||1;for(let j=1;j<=n;j++)o.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n])}
+ for(let pass=0;pass<10;pass++)for(let k=1,prev=o[0];k<o.length-1;k++){const cur=o[k];o[k]=[0,1].map(j=>cur[j]*.5+(prev[j]+o[k+1][j])*.25);prev=cur}return o};
+const railJ=nearestOnRail([X(1352),Z(285)]),siding=eased([railJ,...pts('1340,316 1332,350 1332,480')]),
+ spur=eased([siding.reduce((b,p)=>Math.abs(p[1]-Z(346))<Math.abs(b[1]-Z(346))?p:b),...pts('1321,372 1316,398 1316,466')]),
+ loop=eased([nearestOnRail([X(1418),Z(455)]),...pts('1430,482 1438,508 1438,596 1431,628'),nearestOnRail([X(1422),Z(650)])]);
+const yardTracks=[siding,spur,loop],trackDist=(x,z)=>Math.min(segDist(x,z,siding),segDist(x,z,spur),segDist(x,z,loop));
 /* the station stands beside the straight stretch of line */
 const STN={x0:150,x1:179,z0:-14,z1:24},inStation=(x,z,m=0)=>x>STN.x0-m&&x<STN.x1+m&&z>STN.z0-m&&z<STN.z1+m;
 /* the rocky hill beside the avenue, cut level for the lorry depot */
@@ -205,7 +213,7 @@ function H(x,z){const h=HD(x,z);if(!hwGrid)hwGrid=buildHw();const c=hwGrid.get(M
 function H0(x,z){
  let h=land(x,z);
  for(const[px,pz,r,y]of pads){const d=Math.hypot(x-px,z-pz);if(d<r*1.8){const k=clamp((r*1.8-d)/(r*.8));h+=(y-h)*k}}
- const dr=segDist(x,z,rail);if(dr<30)h=Math.min(h,Math.max(1.9,1.9+(dr-5)*1.5));
+ const dr=Math.min(segDist(x,z,rail),x>135?trackDist(x,z):1e9);if(dr<30)h=Math.min(h,Math.max(1.9,1.9+(dr-5)*1.5));
  {const q=Math.hypot(Math.max(0,STN.x0-x,x-STN.x1),Math.max(0,STN.z0-z,z-STN.z1));if(q<7)h+=(1.9-h)*clamp((7-q)/5)}
  {const q=Math.hypot(Math.max(0,DEPOT.x0-x,x-DEPOT.x1),Math.max(0,DEPOT.z0-z,z-DEPOT.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
  /* the lake bed slopes away from a ragged shore */
@@ -286,7 +294,7 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
 roadSrc.forEach((l,i)=>{if(i>=PAVED&&l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
-const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||inStation(x,z,d)||inDepot(x,z,d)||hwClear(x,z,d);
+const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||(x>135&&trackDist(x,z)<d+1.2)||inStation(x,z,d)||inDepot(x,z,d)||hwClear(x,z,d);
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
 const boxes=[],props=[],doors=[],signs=[];
@@ -367,6 +375,8 @@ function shop(x,z,w,d,h,ry){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x
  [[-9,-3,11],[0,-8,13],[8,-2,7],[3,7,5]].forEach(([a,b,h])=>(props.push({x:x+a,z:z+b,w:4,d:4,ry:0}),cyl(2.2,2.6,h,0xa59b86,x+a,H(x+a,z+b)-.8,z+b,8)));taken.push([x,z,13]);
 }
 { /* watchtowers */
+/* keep the freight yard clear: sidings, crane and container stacks */
+claim(148.2,-34,14.6,38,0,'site');claim(153,-60,10,14,0,'site');
 /* keep the depot ground clear before anything is put down */
 claim((DEPOT.x0+DEPOT.x1)/2,(DEPOT.z0+DEPOT.z1)/2,DEPOT.x1-DEPOT.x0,DEPOT.z1-DEPOT.z0,0,'open');
  '422,95 560,185 293,330 795,50 1240,230 1270,540 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').forEach(s=>{const[a,b]=s.split(',').map(Number),at=place(X(a),Z(b),4.6,4.6,0,{slope:2.4},32)||{x:X(a),z:Z(b)},x=at.x,z=at.z,y=H(x,z)-.5;claim(x,z,4.6,4.6,0,'tower');
@@ -415,7 +425,7 @@ const semaphores=[];
  for(const[x,z]of[[169.1,15.4],[169.45,15.1],[169.2,14.75]]){cyl(.17,.19,.6,0x9aa4aa,x,Y+PH,z,10);cyl(.09,.14,.18,0x9aa4aa,x,Y+PH+.6,z,10)}
  cyl(.14,.2,3,0x3e5a4c,172.3,Y,-13.6,10);box(1.3,.14,.14,0x3e5a4c,172.9,Y+2.95,-13.6);cyl(.06,.06,.8,0x6b5a40,173.5,Y+2.2,-13.6,8);
  /* signal box across the line */
- {const sx=178.3,sz=-7;slab(2.6,2.1,3.8,sx,Y,sz,brickM,2.4);slab(2.9,1.5,4.1,sx,Y+2.1,sz,woodM,1.4);
+ {const sx=182.6,sz=-7;slab(2.6,2.1,3.8,sx,Y,sz,brickM,2.4);slab(2.9,1.5,4.1,sx,Y+2.1,sz,woodM,1.4);
   for(let z=-1.5;z<=1.6;z+=.75)put(new THREE.BoxGeometry(.06,.75,.62),0x2c3d4c,sx-1.47,Y+3,sz+z,0,glass);for(const d of[-2.07,2.07])for(const x of[-.6,.6])put(new THREE.BoxGeometry(.8,.75,.06),0x2c3d4c,sx+x,Y+3,sz+d,0,glass);
   box(3.1,.12,4.3,trim,sx,Y+3.6,sz);const sh=new THREE.Shape();sh.moveTo(-1.75,0);sh.lineTo(1.75,0);sh.lineTo(0,1.15);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:4.6,bevelEnabled:false});g.translate(sx,Y+3.7,sz-2.3);g.computeVertexNormals();wrapUv(g,1.8);const o=new THREE.Mesh(g,[woodM,slateM]);o.castShadow=true;scene.add(o)}
  /* canopy over the platform, on iron posts */
@@ -448,11 +458,13 @@ const semaphores=[];
  const ch=place(X(1188),Z(370),3,3,0,{},20),x=ch.x,z=ch.z;claim(x,z,3,3,0,'chimney');for(let i=0;i<8;i++)cyl(1.3-i*.05,1.4-i*.05,3.6,i>4&&i%2?0xeeeae0:0xa5503c,x,1.8+i*3.6,z,10);
  for(const[a,b,r,h]of[[1048,355,4,11],[1070,385,2,14],[1255,325,3,6],[1286,325,4,8],[1318,328,3.4,8]]){const t=place(X(a),Z(b),r*2,r*2,0,{track:2},20);if(t){claim(t.x,t.z,r*2,r*2,0,'tank');cyl(r,r,h,0xaaa59a,t.x,1.8,t.z,18)}}
  const cc=[0xb4513a,0x3f6296,0xc7843a,0x6f7f52,0x9a3f48];let seed=5;const own=()=>(seed=seed*48271%2147483647)/2147483647;
- for(const[a,b,n,m]of[[1035,450,2,9],[1020,545,9,3],[1110,455,4,2],[1158,545,2,6],[1268,438,2,4]])
+ for(const[a,b,n,m]of[[1035,450,2,9],[1020,545,9,3],[1268,438,2,4]])
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){const s=1+Math.floor(own()*2.4);if(fault({x:X(a)+i*2.5,z:Z(b)+j*1.9,w:2.2,d:1.5,ry:0},{gap:.1}))continue;claim(X(a)+i*2.5,Z(b)+j*1.9,2.2,1.5,0,'crate');for(let k=0;k<s;k++)box(2.2,1.2,1.5,cc[own()*cc.length|0],X(a)+i*2.5,1.9+k*1.22,Z(b)+j*1.9)}
  /* the crates have their own dice; these throws keep the rest of the town as it was */
  for(let k=0;k<185;k++)rnd();
- const gx=X(1120),gz=Z(495);for(const i of[-11,11])for(const j of[-3,3])box(.8,9,.8,0xe0a920,gx+i,1.8,gz+j);for(const j of[-3,3])box(25,1,1,0xf0bb2a,gx,10,gz+j);box(3,1.5,7,0xe0a920,gx+2,10.5,gz);
+ /* freight yard: crane rails, buffer lane and waiting containers */
+ for(const x of[141.4,155])box(.3,.12,36,0x4a4f55,x,1.92,-34);
+ {let q=3;const d=()=>(q=q*48271%2147483647)/2147483647;for(const z of[-47,-40.5,-34,-27.5,-21])for(const x of[143.4,146.2]){const n=d()<.35?2:d()<.75?1:0;for(let k=0;k<n;k++){const c=cc[d()*cc.length|0];box(2.1,1.45,5.4,c,x,1.95+k*1.5,z);for(let r=-2.4;r<=2.41;r+=.6)box(2.16,1.3,.08,0x2e3438,x,2.02+k*1.5,z+r)}}}
  for(const l of['985,335 1090,305 1370,305 1400,330','985,335 975,610 1000,625 1200,635 1330,625 1385,560'])
   pts(l).forEach((p,i,a)=>{if(!i)return;const q=a[i-1],dx=p[0]-q[0],dz=p[1]-q[1],n=Math.ceil(Math.hypot(dx,dz)/3);for(let k=0;k<n;k++){const x=q[0]+dx*k/n,z=q[1]+dz*k/n;if(!nearRoad(x,z,3)&&!fault({x,z,w:.5,d:3,ry:Math.atan2(dx,dz)},{street:3,track:1.6,gap:0}))box(.5,1.8,3,0x9c988c,x,H(x,z)-.1,z,Math.atan2(dx,dz))}});
 }
@@ -1026,8 +1038,8 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
   box(.4,5.4,11.2,0x0d0f11,x+k*1.1,1.9,z,0,B);
   for(const o of[-11.5,11.5]){box(2,6.5,6,0x9d998e,x+k*.4,1.2,z+o,0,B)}}
  const m=new THREE.Mesh(mergeGeometries(B),solidMesh.material);m.castShadow=m.receiveShadow=true;scene.add(m)}
-{ /* the railway: stone ballast, timber sleepers and steel rails */
- const P=[];for(let i=1;i<rail.length;i++){const[ax,az]=rail[i-1],[bx,bz]=rail[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.2)||1;for(let k=0;k<n;k++)P.push({x:ax+(bx-ax)*k/n,z:az+(bz-az)*k/n})}
+/* the railway: stone ballast, timber sleepers and steel rails */
+function layTrack(line){const P=[];for(let i=1;i<line.length;i++){const[ax,az]=line[i-1],[bx,bz]=line[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.2)||1;for(let k=0;k<n;k++)P.push({x:ax+(bx-ax)*k/n,z:az+(bz-az)*k/n})}
  P.forEach((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;p.nx=-(b.z-a.z)/l;p.nz=(b.x-a.x)/l;p.y=roadY(p.x,p.z)});
  const strip=(sec,uvs)=>{const v=[],uv=[];let run=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b.x-a.x,b.z-a.z);
    for(let k=1;k<sec.length;k++){const at=(p,q)=>[p.x+p.nx*q[0],p.y+q[1],p.z+p.nz*q[0]],A=at(a,sec[k-1]),B_=at(a,sec[k]),C=at(b,sec[k-1]),D=at(b,sec[k]);v.push(...A,...B_,...C,...B_,...D,...C);
@@ -1042,6 +1054,10 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
  const ties=[];let d=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b.x-a.x,b.z-a.z);for(;d<L;d+=.8){const t=d/L;ties.push([a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t,Math.atan2(b.x-a.x,b.z-a.z)])}d-=L}
  const sl=new THREE.InstancedMesh(new THREE.BoxGeometry(2.3,.11,.36),new THREE.MeshLambertMaterial({color:0x5a4434}),ties.length),o=new THREE.Object3D();
  ties.forEach((q,i)=>{o.position.set(q[0],q[1]+.29,q[2]);o.rotation.y=q[3];o.updateMatrix();sl.setMatrixAt(i,o.matrix)});sl.receiveShadow=true;sl.frustumCulled=false;scene.add(sl);
+ return P}
+{ const P=layTrack(rail);yardTracks.forEach(layTrack);
+ /* buffer stops at the ends of the sidings */
+ for(const l of[siding,spur]){const[x,z]=l[l.length-1],y=roadY(x,z);for(const[w,h,d,c,dx,dy,dz]of[[2.3,.45,.35,0xc8322a,0,1,.3],[.16,1,.16,0x2a2e33,-.72,.4,.3],[.16,1,.16,0x2a2e33,.72,.4,.3],[.14,.14,1.4,0x2a2e33,-.72,.75,-.3],[.14,.14,1.4,0x2a2e33,.72,.75,-.3]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x+dx,y+dy,z+dz);scene.add(m)}}
  /* telegraph poles with sagging wires along the eastern side */
  {const tops=[],wire=[],poles=[];let gone=0;for(let i=1;i<P.length;i++){gone+=Math.hypot(P[i].x-P[i-1].x,P[i].z-P[i-1].z);if(gone<13)continue;gone=0;
    const q=P[i],x=q.x-q.nx*3.4,z=q.z-q.nz*3.4,y=H(x,z);if(y<1.6||y>5||(z>STN.z0&&z<STN.z1)||roadSrc.some(r=>segDist(x,z,r)<1.6)){tops.push(null);continue}
@@ -1242,12 +1258,13 @@ const coachSide=panel(1024,256,(q,n,r)=>{q.fillStyle='#1d4a68';q.fillRect(0,0,10
  q.strokeStyle='rgba(0,0,0,.22)';q.lineWidth=2;for(let x=130;x<920;x+=92){q.beginPath();q.moveTo(x,151);q.lineTo(x,252);q.stroke()}
  q.fillStyle='rgba(255,255,255,.35)';for(let x=10;x<1024;x+=16){q.fillRect(x,156,2,2);q.fillRect(x,240,2,2)}
  q.fillStyle='#e8d9a0';q.font='bold 30px serif';q.textAlign='center';q.fillText('LIVING VALLEY RAILWAY',512,194);q.font='bold 22px sans-serif';q.fillText('2',140,194);grime(q,r,1024,256)});
-const hoodSide=panel(1024,256,(q,n,r)=>{q.fillStyle='#9c2f27';q.fillRect(0,0,1024,256);q.fillStyle='#f0dfae';q.fillRect(0,196,1024,22);
+const hoodSideOf=base=>panel(1024,256,(q,n,r)=>{q.fillStyle=base;q.fillRect(0,0,1024,256);q.fillStyle='#f0dfae';q.fillRect(0,196,1024,22);
  for(let i=0;i<6;i++){const x=30+i*164;q.strokeStyle='#4c120f';q.lineWidth=3;q.strokeRect(x,24,148,164);q.fillStyle='#d9d5c8';q.fillRect(x+128,96,8,30);
   if(i%3!=1)for(let y=44;y<150;y+=11){q.fillStyle='#4a1713';q.fillRect(x+16,y,104,6);q.fillStyle='rgba(255,255,255,.18)';q.fillRect(x+16,y+6,104,2)}}
  q.fillStyle='#f0dfae';q.font='bold 40px sans-serif';q.textAlign='center';q.fillText('D 815',270,180);grime(q,r,1024,256)});
-const cabSide=panel(256,256,(q,n,r)=>{q.fillStyle='#9c2f27';q.fillRect(0,0,256,256);glassFill(q,n,28,40,80,72,r,true);glassFill(q,n,148,40,70,72,r,false);q.strokeStyle='#4c120f';q.lineWidth=4;q.strokeRect(138,26,92,218);
+const cabSideOf=base=>panel(256,256,(q,n,r)=>{q.fillStyle=base;q.fillRect(0,0,256,256);glassFill(q,n,28,40,80,72,r,true);glassFill(q,n,148,40,70,72,r,false);q.strokeStyle='#4c120f';q.lineWidth=4;q.strokeRect(138,26,92,218);
  q.fillStyle='#f0dfae';q.fillRect(0,196,256,20);q.fillStyle='#d9d5c8';q.fillRect(214,136,6,26);round(q,30,132,80,44,8,'#f0dfae');q.fillStyle='#4c120f';q.font='bold 26px sans-serif';q.textAlign='center';q.fillText('D 815',70,163);grime(q,r,256,256)});
+const hoodSide=hoodSideOf('#9c2f27'),cabSide=cabSideOf('#9c2f27');
 const paintM=(c,s=40)=>new THREE.MeshPhongMaterial({color:c,shininess:s,specular:0x33373c,side:THREE.DoubleSide});
 const roofM=paintM(0x848a90,18),steelM=paintM(0x2a2e33,30),redM=paintM(0x9c2f27),endM=paintM(0x1d4a68),yellowM=paintM(0xe7b92e),silverM=paintM(0xb9bfc4,80),blackM=paintM(0x17191c,8);
 const windscreenM=new THREE.MeshPhongMaterial({color:0x24405a,shininess:140,specular:0xaac4d8,emissive:0x1a1408,side:THREE.DoubleSide});
@@ -1291,15 +1308,31 @@ const TRAIN_GAP=7.5,train=[0,1,2,3].map(i=>{const g=new THREE.Group();g.rotation
   for(const z of[-3.62,3.62])for(let k=-2;k<=2;k++)b(1.0-Math.abs(k)%2*.12,1.55,.05,steelM,0,1.8,z+k*.05);
   if(i==3)for(const x of[-.75,.75])rod(.1,.1,new THREE.MeshBasicMaterial({color:0xff2d22}),x,1.45,-3.56,'z')}
  fuse(g);scene.add(g);return g});
+/* the goods train's green locomotive and flat wagons */
+const goodsLoco=(()=>{const g=train[0].clone(),greenM=paintM(0x2f5d3f),swap=new Map([[redM,greenM],[hoodSide,hoodSideOf('#2f5d3f')],[cabSide,cabSideOf('#2f5d3f')]]);g.traverse(o=>{if(swap.has(o.material))o.material=swap.get(o.material)});scene.add(g);return g})();
+const goodsWheels=goodsLoco.children.filter(o=>o.geometry===wheelDisc.g);
+const boxLoad=(colour,to)=>{const g=new THREE.Group(),m=paintM(colour,20),rib=paintM(0x2e3438);const b=(w,h,d,mm,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm);o.position.set(x,y,z);o.castShadow=true;g.add(o)};
+ b(2.1,1.45,5.4,m,0,0,0);for(let z=-2.4;z<=2.41;z+=.6)b(2.16,1.3,.08,rib,0,0,z);b(1.9,1.3,.06,rib,0,0,2.71);fuse(g);to.add(g);return g};
+const wagons=[0xb4513a,0x3f6296,0xc7843a].map(colour=>{const g=new THREE.Group();g.rotation.order='YXZ';const b=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o)};
+ b(2.2,.22,7,steelM,0,.95,0);b(.9,.3,6,blackM,0,.72,0);for(const z of[-2.35,2.35]){b(1.1,.2,.5,steelM,0,.62,z);for(const x of[-.72,.72]){b(.12,.14,1.95,steelM,x*1.17,.46,z);for(const d of[-.64,.64]){const w=new THREE.Mesh(wheelDisc.g,wheelDisc.m);w.position.set(x,.36,z+d);g.add(w);goodsWheels.push(w)}}}
+ for(const z of[-3.55,3.55]){b(.16,.14,.5,blackM,0,.8,z*1.04);b(2.2,.18,.12,yellowM,0,.95,z)}
+ fuse(g);scene.add(g);const load=boxLoad(colour,g);load.position.set(0,1.8,0);return{g,load,colour}});
+/* the travelling crane */
+const gantry=new THREE.Group(),trolleyG=new THREE.Group(),lifted=new THREE.Group();
+{const yl=paintM(0xe0a920),b=(w,h,d,m,x,y,z,to)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;to.add(o);return o};
+ for(const x of[-6.8,6.8]){for(const z of[-2.6,2.6])b(.45,8,.45,yl,x,4,z,gantry);b(.6,.4,6,yl,x,8,0,gantry);b(.7,.35,6.2,steelM,x,.3,0,gantry)}
+ for(const z of[-1.6,1.6])b(14.2,.7,.6,yl,0,8.5,z,gantry);
+ b(2.2,.6,4,paintM(0x59636b),0,9.1,0,trolleyG);b(1.2,1,1.1,paintM(0xd8d4c6),0,7.7,1.9,trolleyG);fuse(gantry);fuse(trolleyG)}
+const cables=[-.8,.8].map(z=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.05,1,.05),blackM);m.position.z=z;trolleyG.add(m);return m});
+const spreader=new THREE.Mesh(new THREE.BoxGeometry(1.6,.16,4.6),steelM);trolleyG.add(spreader);
+const hook=[0xb4513a,0x3f6296,0xc7843a].map(c=>boxLoad(c,lifted));scene.add(gantry,trolleyG,lifted);
 /* the headlight's beam, seen after dusk */
 const beamM=new THREE.MeshBasicMaterial({color:0xffedb8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
 {const c=new THREE.CylinderGeometry(.15,1.5,9,16,1,true);c.rotateX(-Math.PI/2);const m=new THREE.Mesh(c,beamM);m.position.set(0,1.6,8);m.rotation.x=.04;train[0].add(m)}
 /* people waiting on the platform; they get on while the train is in */
 const waiting=[[-7,0xd8493a],[-2.6,0x3f6fc4],[3.4,0xe0a920],[8.8,0x6a9a54],[12.6,0x9a5a9a],[17,0xd97a2b]].map(([z,c],i)=>{const g=new THREE.Group();cube(.36,.62,.26,lam(c),0,.98,0,g);for(const x of[-.1,.1])cube(.14,.68,.16,dark,x,.34,0,g);part(new THREE.SphereGeometry(.2,8,6),lam(0xc79a7b),0,1.52,0,g);g.position.set(170.4+(i%3)*.55,2.52,z);g.rotation.y=Math.PI/2+(i%2?.4:-.3);scene.add(g);return g});
-const trolley=cube(2.4,.9,7.4,lam(0x59636b),X(1120),10.2,Z(495),scene),crate=cube(2.2,1.2,1.5,lam(0x3f6296),0,7,Z(495),scene);
 const puffs=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xbfbcb6,transparent:true,depthWrite:false}));scene.add(m);puffs.push({m,u:i/30,loco:i>=18})}
 function machines(now){
- const gx=X(1120)+Math.sin(now*.00025)*9;trolley.position.x=crate.position.x=gx;crate.position.y=5.5+Math.sin(now*.0005)*2.6;
  for(const q of puffs){const u=(q.u+now*(q.loco?.0004:.00009))%1,l=train[0],src=q.loco?[l.position.x-Math.sin(l.rotation.y)*2,l.position.y+3.1,l.position.z-Math.cos(l.rotation.y)*2]:[X(1188),35,Z(370)];
   q.m.visible=!q.loco||l.visible;q.m.position.set(src[0]+u*u*(q.loco?2:14),src[1]+u*(q.loco?4:13),src[2]+Math.sin(u*9+q.u*20)*u*1.5);q.m.scale.setScalar(q.loco?.16+u*.55:.9+u*3.2);q.m.material.opacity=(q.loco?.4:.75)*(1-u)}
 }
@@ -1308,9 +1341,31 @@ const onRail=s=>{for(let i=0;i<lens.length;i++){if(s<=lens[i]){const t=s/lens[i]
 /* where along the line the platform's middle is */
 const STOP=(()=>{let s=0,best=0,bd=1e9;for(;s<total;s+=.5){const q=onRail(s),d=Math.hypot(q[0]-174.5,q[1]-5);if(d<bd){bd=d;best=s}}return best})();
 const run={dir:1,s:STOP-90,v:11,stop:0,done:false,last:0};
+const goodsPath=[...rail.slice(0,rail.indexOf(railJ)),...siding],gLens=goodsPath.slice(1).map((p,i)=>Math.hypot(p[0]-goodsPath[i][0],p[1]-goodsPath[i][1])),gTotal=gLens.reduce((a,b)=>a+b),
+ sJ=lens.slice(0,rail.indexOf(railJ)).reduce((a,b)=>a+b,0),gStop=gTotal-3.5;
+const onGoods=s=>{for(let i=0;i<gLens.length;i++){if(s<=gLens[i]){if(s<0)return null;const t=s/gLens[i],a=goodsPath[i],b=goodsPath[i+1];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}s-=gLens[i]}return null};
+const goods={u:gStop,v:0,state:'load',k:0,t:0};wagons.forEach(w=>w.load.visible=false);
+/* is the goods train on the stretch both trains use */
+const goodsOnMain=()=>goods.u>-8&&goods.u-TRAIN_GAP*3<sJ+12;
+const mainClear=()=>run.dir>0?run.s-TRAIN_GAP*3>sJ+14:!run.done&&run.s>sJ+14;
+function runGoods(dt){const g=goods;g.v=0;
+ if(g.state=='away'){g.t-=dt;if(g.t<=0&&mainClear())g.state='in'}
+ else if(g.state=='in'){g.v=Math.min(8,Math.sqrt(Math.max(0,gStop-g.u)*1.6)+.3);g.u+=g.v*dt;if(g.u>=gStop-.02){g.u=gStop;g.state='load';g.k=0;g.t=0}}
+ else if(g.state=='load'){g.t+=dt/7;if(g.t>=1){wagons[g.k].load.visible=true;g.k++;g.t=0;if(g.k>=wagons.length)g.state='ready'}}
+ else if(g.state=='ready'){g.t+=dt;if(g.t>4&&mainClear())g.state='out'}
+ else{g.v=-Math.min(8,1+(gStop-g.u)*.25);g.u+=g.v*dt;if(g.u<-12){g.state='away';g.t=25;wagons.forEach(w=>w.load.visible=false)}}
+ [goodsLoco,...wagons.map(w=>w.g)].forEach((m,i)=>{const c=g.u-i*TRAIN_GAP,a=onGoods(c+2.3),b=onGoods(c-2.3);m.visible=!!(a&&b);
+  if(m.visible){m.position.set((a[0]+b[0])/2,roadY((a[0]+b[0])/2,(a[1]+b[1])/2)+.5,(a[1]+b[1])/2);m.rotation.y=Math.atan2(a[0]-b[0],a[1]-b[1])}});
+ for(const w of goodsWheels)w.rotation.x+=g.v*dt/.34;
+ /* the crane fetches a container from the stacks and sets it on the next wagon */
+ const busy=g.state=='load',i=busy?g.k:1,w=wagons[Math.min(i,2)],z=onGoods(gStop-(Math.min(i,2)+1)*TRAIN_GAP)[1],f=busy?g.t:0,ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+ const up=ease((f-.12)/.18),across=ease((f-.32)/.36),down=ease((f-.72)/.22),x=143.4+(152-143.4)*across,y=4.4+(7-4.4)*up-(7-4.25)*down,back=ease(f/.12);
+ gantry.position.set(148.2,1.9,z);trolleyG.position.set(busy&&f<.12?152+(143.4-152)*back:x,0,z);
+ spreader.position.y=busy&&f>=.12?y+.82:6;for(const c of cables){c.scale.y=Math.max(.1,8.9-spreader.position.y);c.position.y=(8.9+spreader.position.y)/2}
+ hook.forEach((h,n)=>{h.visible=busy&&f>=.12&&n==g.k});lifted.position.set(x,y,z)}
 function runTrain(now){const dt=run.last?Math.min(.1,Math.max(0,(now-run.last)/1000)):0;run.last=now;
  const half=TRAIN_GAP*(train.length-1)/2,target=STOP+run.dir*half,left=(target-run.s)*run.dir;
- if(run.stop>0){run.stop-=dt;run.v=0;if(run.stop<=0)run.done=true}
+ if(run.stop>0){run.stop-=dt;run.v=0;if(run.stop<=0){if(run.dir<0&&goodsOnMain())run.stop=.5;else run.done=true}}
  else if(!run.done){const want=Math.min(11,Math.sqrt(Math.max(0,left)*2.2)+.35);run.v=Math.min(want,run.v+1.3*dt);run.s+=run.dir*run.v*dt;if((target-run.s)*run.dir<=.05){run.s=target;run.stop=14}}
  else{run.v=Math.min(11,run.v+1.1*dt);run.s+=run.dir*run.v*dt}
  /* gone over the horizon: come back the other way */
@@ -1320,6 +1375,7 @@ function runTrain(now){const dt=run.last?Math.min(.1,Math.max(0,(now-run.last)/1
  const night=winMat.emissiveIntensity;for(const m of litM)m.emissiveIntensity=Math.min(1,night)*.95;beamM.opacity=Math.min(1,night)*.13;
  for(const w of wheels)w.rotation.x+=run.v*dt/.34;
  for(const g of semaphores){const clear=run.dir===g.dir&&((run.stop>0&&run.stop<4)||(run.done&&Math.abs(run.s-STOP)<60));g.a+=((clear?1:0)-g.a)*Math.min(1,dt*3);g.arm.rotation.z=-.75*g.a;g.lamp.material.color.setHex(g.a>.5?0x35e06a:0xff3b30)}
+ runGoods(dt);
  const boarded=run.stop>0?run.stop<9:run.done&&Math.abs(run.s-target)<120;waiting.forEach(w=>w.visible=!boarded)}
 
 /* places you can tap */
