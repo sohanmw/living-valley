@@ -716,23 +716,24 @@ const walkable=(x,z)=>(H(x,z)>.6||nearRoad(x,z,1.8))&&!solidAt.some(b=>Math.abs(
 function step(dt,now,quiet){
  if(!paused){clock=(clock+dt/25)%24;$('time').value=clock;
   meetings(dt);
-  for(const p of folk){plan(p,clock);const q=p.mesh.position,r=p.mesh.rotation.y,danger=cars.some(c=>{if(!c.moving)return false;const dx=c.mesh.position.x-q.x,dz=c.mesh.position.z-q.z;return Math.hypot(dx,dz)<2.6&&dx*Math.sin(r)+dz*Math.cos(r)>0});const moving=!p.chat&&!danger&&p.path.length>0;move(p,moving?dt*3.2:0);animate(p,dt,moving);}
+  for(const p of folk){plan(p,clock);const q=p.mesh.position,r=p.mesh.rotation.y,danger=cars.some(c=>{const dx=c.mesh.position.x-q.x,dz=c.mesh.position.z-q.z;return Math.hypot(dx,dz)<(c.moving?2.6:1.9)&&dx*Math.sin(r)+dz*Math.cos(r)>0});const moving=!p.chat&&!danger&&p.path.length>0;move(p,moving?dt*3.2:0);animate(p,dt,moving);}
   openDoors();
   cars.forEach((c,i)=>{if(!c.path.length)c.path=route(c.at,pick(pavedNodes),true);
    /* look where the car is about to be, and only move if that space is clear */
    const n=c.path.length?nodes[c.path[0]]:c,hx=n.x-c.x,hz=n.z-c.z,hl=Math.hypot(hx,hz),m=c.mesh;
    const dir=hl>.05?Math.atan2(hx,hz):m.rotation.y,fx=Math.sin(dir),fz=Math.cos(dir),px=c.x-fz*-.85,pz=c.z-fx*.85;
    const ahead=(x,z,len,half)=>{const dx=x-px,dz=z-pz,f=dx*fx+dz*fz;return f>0&&f<len&&Math.abs(dx*fz-dz*fx)<half};
-   const person=folk.some(p=>p.mesh.visible&&ahead(p.mesh.position.x,p.mesh.position.z,4.2,1.35))||(mode=='walk'&&ahead(me.x,me.z,4.6,1.4));
+   const resident=folk.some(p=>p.mesh.visible&&ahead(p.mesh.position.x,p.mesh.position.z,4.2,1.35)),person=resident||(mode=='walk'&&ahead(me.x,me.z,4.6,1.4));
    const car=cars.some((o,j)=>{if(o===c)return false;const q=o.mesh.position,same=Math.cos(o.mesh.rotation.y-dir);
      if(same>.3)return ahead(q.x,q.z,3.8,1.3);if(same<-.6)return false;return j<i?ahead(q.x,q.z,4,2.2):ahead(q.x,q.z,2.6,1.2)});
    /* hard rule: never drive into another car's space */
    const solidAhead=cars.some(o=>{if(o===c)return false;const q=o.mesh.position,dx=q.x-px,dz=q.z-pz,now2=Math.hypot(dx,dz);return now2<2.6&&Math.hypot(dx-fx*dt*c.v,dz-fz*dt*c.v)<Math.min(now2,1.5)});
-   c.moving=!person&&!car&&!solidAhead;c.wait=car||solidAhead?(c.wait||0)+dt:0;const old={x:c.x,z:c.z,at:c.at,path:c.path.slice(),ry:m.rotation.y,p:m.position.clone()};move(c,c.moving?dt*c.v:0);
+   c.moving=!person&&!car&&!solidAhead;c.wait=resident||car||solidAhead||c.stuck?(c.wait||0)+dt:0;const old={x:c.x,z:c.z,at:c.at,path:c.path.slice(),ry:m.rotation.y,p:m.position.clone()};move(c,c.moving?dt*c.v:0);
    if(c.wait>7)respawn(c);
    const r=m.rotation.y;m.position.x+=Math.cos(r)*.85;m.position.z-=Math.sin(r)*.85;
    /* checked after the move, because turning swings the car sideways */
-   if(c.moving&&cars.some(o=>{if(o===c)return false;const q=o.mesh.position,d=Math.hypot(q.x-m.position.x,q.z-m.position.z);return d<1.4&&d<Math.hypot(q.x-old.p.x,q.z-old.p.z)})){c.x=old.x;c.z=old.z;c.at=old.at;c.path=old.path;m.rotation.y=old.ry;m.position.copy(old.p);c.wait+=dt}})
+   const closer=(q,near)=>{const d=Math.hypot(q.x-m.position.x,q.z-m.position.z);return d<near&&d<Math.hypot(q.x-old.p.x,q.z-old.p.z)};
+   c.stuck=c.moving&&(cars.some(o=>o!==c&&closer(o.mesh.position,1.4))||folk.some(p=>p.mesh.visible&&closer(p.mesh.position,1.3)));if(c.stuck){c.moving=false;c.x=old.x;c.z=old.z;c.at=old.at;c.path=old.path;m.rotation.y=old.ry;m.position.copy(old.p);c.wait+=dt}})
   machines(now);const head=(now*.012)%(total+60);train.forEach((m,i)=>{const q=onRail(head-i*5.8);m.visible=!!q;if(q){m.position.set(q[0],roadY(q[0],q[1])+1.4,q[1]);m.rotation.y=q[2]}});
   fallTex.offset.y=(now*.0011)%1;
   foam.forEach(f=>{const u=(f.userData.u+now*.0007)%1,o=f.userData.o;f.position.set(X(1158+o*40)+Math.sin(u*6+o*9)*.6,.2+Math.sin(u*3.14)*1.8*o,Z(125)+5.5+u*4+o);f.scale.setScalar(.4+u*1.3)});
