@@ -587,18 +587,13 @@ land_(new THREE.PlaneGeometry(90,175,72,140).rotateX(-Math.PI/2).translate(-144,
  /* forest on the surrounding hills */
  const c=new THREE.Color();
  const spots=[];for(let i=0;i<9000&&spots.length<3200;i++){const x=(rnd()-.5)*640,z=(rnd()-.5)*520;if(Math.abs(x)<191&&Math.abs(z)<146)continue;const h=H(x,z);if(h<1.6||h>25||segDist(x,z,rail)<5||segDist(x,z,river)<14||lake(x,z))continue;spots.push([x,h,z,.9+rnd()])}
- const fir=mergeGeometries([[1.7,1.7,1.2],[1.45,1.6,2],[1.2,1.55,2.8],[.95,1.5,3.6],[.68,1.4,4.4],[.4,1.3,5.1]].map(([r,h,y],t)=>{const g=new THREE.ConeGeometry(r,h,9,1,true).rotateY(t*.7).toNonIndexed(),q=g.attributes.position,col=[];
-  for(let i=0;i<q.count;i++){const low=q.getY(i)<0,x=q.getX(i),z=q.getZ(i);if(low){const a=Math.round(Math.atan2(x,z)/.698),j=1+.28*(a&1?1:-1);q.setX(i,x*j);q.setZ(i,z*j)}const l=low?.55+t*.06:1.1;col.push(l,l,l)}
-  g.translate(0,y,0);g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.deleteAttribute('uv');return g}));
  /* the closest slopes get the same boughs as the valley's pines */
- const near=spots.filter(([x,,z])=>Math.max(Math.abs(x)-191,Math.abs(z)-146)<50),far=spots.filter(q=>!near.includes(q)),spruce=cards(o=>pineCards(o,.9,5.6,1.9,8,5)),spruceMat=leafy(needleTex,0),stem=boughs(4.3,.2,0,0),stemMat=new THREE.MeshLambertMaterial({color:0x4a382a});
- {const blocks={};for(const q of near)(blocks[Math.floor(q[0]/110)+','+Math.floor(q[2]/110)]||=[]).push(q);
-  for(const list of Object.values(blocks)){const a=new THREE.InstancedMesh(spruce,spruceMat,list.length),b=new THREE.InstancedMesh(stem,stemMat,list.length),mx=new THREE.Matrix4();
-   list.forEach(([x,y,z,k],i)=>{mx.makeRotationY(i*2.4).scale(new V(k,k*(.85+i%7*.06),k)).setPosition(x,y-.4,z);a.setMatrixAt(i,mx);b.setMatrixAt(i,mx);a.setColorAt(i,new THREE.Color([0x4a6e4c,0x557a50,0x3d6048,0x627f4a][i%4]))});scene.add(a,b)}}
- const cone=new THREE.InstancedMesh(fir,new THREE.MeshLambertMaterial({flatShading:true,vertexColors:true,side:THREE.DoubleSide}),far.length),mm=new THREE.Matrix4();
- /* one colour draw per tree as before, so later choices stay put */
- const tones=spots.map(()=>pick([0x2f4f3a,0x3a5c3c,0x274436,0x46623a]));
- far.forEach(([x,y,z,k],i)=>{cone.setMatrixAt(i,mm.makeRotationY(i*2.4).scale(new V(k,k*(.85+i%7*.06),k)).setPosition(x,y-.4,z));cone.setColorAt(i,c.set(tones[i]))});scene.add(cone)}
+ /* one kind of pine everywhere; the outer ones just have fewer boughs */
+ const tones=spots.map(()=>pick([0x4a6e4c,0x557a50,0x3d6048,0x627f4a]));
+ const near=([x,,z])=>Math.max(Math.abs(x)-191,Math.abs(z)-146)<50,shapes=[cards(o=>pineCards(o,.9,5.6,1.9,8,5)),cards(o=>pineCards(o,.9,5.6,2.15,6,4))],spruceMat=leafy(needleTex,0),stem=boughs(4.3,.2,0,0),stemMat=new THREE.MeshLambertMaterial({color:0x4a382a});
+ {const blocks={},mx=new THREE.Matrix4(),col=new THREE.Color();spots.forEach((q,i)=>(blocks[(near(q)?0:1)+','+Math.floor(q[0]/110)+','+Math.floor(q[2]/110)]||=[]).push([q,tones[i]]));
+  for(const[key,list]of Object.entries(blocks)){const a=new THREE.InstancedMesh(shapes[+key[0]],spruceMat,list.length),b=new THREE.InstancedMesh(stem,stemMat,list.length);
+   list.forEach(([[x,y,z,k],tone],i)=>{mx.makeRotationY(i*2.4).scale(new V(k,k*(.85+i%7*.06),k)).setPosition(x,y-.4,z);a.setMatrixAt(i,mx);b.setMatrixAt(i,mx);a.setColorAt(i,col.set(tone))});scene.add(a,b)}}}
 /* water: depth and current are baked into one small map that the shader reads */
 const WX=-200,WZ=-260,WW=400,WD=580;
 const sunDir={value:new V(0,1,0)};
