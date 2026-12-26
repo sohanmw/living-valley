@@ -28,7 +28,7 @@ button.on{background:var(--accent);color:#1b1b1b}
 #time{width:min(340px,80vw);accent-color:var(--accent)}
 #stick{position:fixed;left:18px;bottom:calc(130px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.4);display:none;touch-action:none}
 #knob{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:var(--ink);opacity:.8}
-#bar button{padding:9px 11px;font-size:13px}
+#bar button{padding:8px 11px;font-size:13px}
 </style>
 <div id="labels"></div>
 <div id="top"><div id="clock">Living Valley</div><button id="names">Places</button></div>
@@ -36,7 +36,7 @@ button.on{background:var(--accent);color:#1b1b1b}
 <div id="stick"><div id="knob"></div></div>
 <div id="bar">
 <input id="time" type="range" min="0" max="24" step="0.1" value="8" aria-label="Time of day">
-<div><button id="fly" class="on">Fly</button><button id="walk">Walk</button><button id="meet">Meet someone</button><button id="weather">Sunny</button><button id="run">Pause</button></div>
+<div><button id="fly" class="on">Fly</button><button id="walk">Walk</button><button id="meet">Meet</button><button id="weather">Sunny</button><button id="sound">Sound</button><button id="run">Pause</button></div>
 </div>
 <div id="status" style="position:fixed;left:16px;right:16px;top:40%;text-align:center;background:var(--panel);border-radius:14px;padding:14px">Building the valley…</div>
 <script>
@@ -357,7 +357,7 @@ const flow=new THREE.CanvasTexture(ripple);flow.wrapS=flow.wrapT=THREE.RepeatWra
 waterMat.map=flow;waterMat.color.set(0x3f8ea8);
 const clouds=[],cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false});
 {const puff=new THREE.IcosahedronGeometry(1,1);for(let i=0;i<22;i++){const parts=[];for(let k=0;k<5;k++)parts.push(puff.clone().scale(4+rnd()*4,2+rnd()*2,3+rnd()*3).translate(k*4-8+rnd()*2,rnd()*2,rnd()*5-2));
- const c=new THREE.Mesh(mergeGeometries(parts),cloudMat);c.position.set(rnd()*440-220,75+rnd()*20,rnd()*320-160);scene.add(c);clouds.push(c)}}
+ const c=new THREE.Mesh(mergeGeometries(parts),cloudMat);c.position.set(rnd()*440-220,95+rnd()*25,rnd()*320-160);scene.add(c);clouds.push(c)}}
 const birds=[],wing=new THREE.BufferGeometry();wing.setAttribute('position',new THREE.Float32BufferAttribute([0,0,.3,1.3,0,-.2,0,0,-.3],3));wing.computeVertexNormals();
 {const m=new THREE.MeshBasicMaterial({color:0x222a30,side:2});for(let i=0;i<21;i++){const g=new THREE.Group(),l=new THREE.Mesh(wing,m),r=new THREE.Mesh(wing,m);r.scale.x=-1;g.add(l,r);scene.add(g);birds.push({g,l,r,f:i/7|0,k:i%7})}}
 const drops=1400,rainPos=new Float32Array(drops*6),rainG=new THREE.BufferGeometry();for(let i=0;i<drops;i++){const x=rnd()*120-60,y=rnd()*60,z=rnd()*120-60;rainPos.set([x,y,z,x+.15,y+1.4,z],i*6)}
@@ -406,10 +406,15 @@ const person=(color)=>{const g=new THREE.Group(),shirt=lam(color),skin=lam(pick(
 const talk=['Lovely morning.','Have you seen the dam today?','The bakery has fresh bread.','Looks like rain later.','Meet you at the square?','The clock is running slow.','I heard the radio show.','Those blossoms are out early.','Busy day at the yard.','Say hello to the family.','The river is high today.','Did you visit the castle?'];
 const bubbles=[0,1,2,3].map(()=>{const e=document.createElement('span');e.style.display='none';$('labels').append(e);return{e,p:null,t:0}});
 const folk=who.map(([name,job,work],i)=>{const home=homes[i%homes.length],n=nearest(...places[home]);
- return{lane:((i%5)-2)*.45,name,job,work,home,at:n,x:nodes[n].x,z:nodes[n].z,path:[],goal:home,mesh:person(new THREE.Color().setHSL(i*.137%1,.65,.55)),
+ return{id:i,lane:((i%5)-2)*.45,name,job,work,home,at:n,x:nodes[n].x,z:nodes[n].z,path:[],goal:home,mesh:person(new THREE.Color().setHSL(i*.137%1,.65,.55)),
   start:(job=='night watchman'?19:6.5+rnd()*2),end:(job=='night watchman'?6:16+rnd()*2),fun:pick(['the town square','the river bridge','the market street','the old monastery'])}});
 function animate(p,dt,moving){const u=p.mesh.userData;if(moving)u.step+=dt*9;const w=moving?Math.sin(u.step)*.7:0,chat=p.chat>0;
- u.legs[0].rotation.x=w;u.legs[1].rotation.x=-w;u.arms[0].rotation.x=-w*.8;u.arms[1].rotation.x=chat?-1+Math.sin(u.step+=dt*7)*.4:w*.8;
+ /* when they arrive they spread out, and in the square they take a bench */
+ const idle=!moving&&!p.path.length&&!chat,bench=p.goal=='the town square';p.k=Math.max(0,Math.min(1,(p.k||0)+(!p.path.length?dt:-dt*2)));
+ let sit=false;if(p.k>0){const a=p.id%8/8*6.283+.39,tx=bench?X(730)+Math.cos(a)*6:p.x+Math.cos(p.id*2.4)*2.2,tz=bench?Z(435)+Math.sin(a)*4.6:p.z+Math.sin(p.id*2.4)*2.2;
+  p.mesh.position.x+=(tx-p.mesh.position.x)*p.k;p.mesh.position.z+=(tz-p.mesh.position.z)*p.k;sit=bench&&p.k>.95&&idle;
+  if(sit){p.mesh.rotation.y=Math.atan2(Math.cos(a),Math.sin(a));p.mesh.position.y-=.2}else if(idle&&p.k>.95)p.mesh.rotation.y+=Math.sin(performance.now()*.0006+p.id*3)*dt*.6}
+ u.legs[0].rotation.x=sit?-1.5:w;u.legs[1].rotation.x=sit?-1.5:-w;u.arms[0].rotation.x=-w*.8;u.arms[1].rotation.x=chat?-1+Math.sin(u.step+=dt*7)*.4:w*.8;
  p.mesh.position.y+=moving?Math.abs(Math.cos(u.step))*.07:0;
  const r=p.mesh.rotation.y,o=p.lane;p.mesh.position.x+=Math.cos(r)*o;p.mesh.position.z-=Math.sin(r)*o}
 function meetings(dt){
@@ -425,14 +430,30 @@ function plan(p,t){
  if(goal!=p.goal){p.goal=goal;const next=p.path.length?p.path[0]:p.at;p.path=route(next,nearest(...places[goal]));}
 }
 function move(o,dist){while(dist>0&&o.path.length){const n=nodes[o.path[0]],dx=n.x-o.x,dz=n.z-o.z,d=Math.hypot(dx,dz);
- if(d>.001)o.mesh.rotation.y=Math.atan2(dx,dz);
+ if(d>.001){let t=Math.atan2(dx,dz)-o.mesh.rotation.y;t=Math.atan2(Math.sin(t),Math.cos(t));o.mesh.rotation.y+=t*Math.min(1,dist*2.5)}
  if(d<=dist){o.x=n.x;o.z=n.z;o.at=o.path.shift();dist-=d}else{o.x+=dx/d*dist;o.z+=dz/d*dist;dist=0}}
  o.mesh.position.set(o.x,roadY(o.x,o.z),o.z)}
 
 /* cars, train */
-const cars=[];for(let i=0;i<14;i++){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(1.3,.7,2.4),new THREE.MeshLambertMaterial({color:pick([0xe0b23a,0xd8d8d8,0xb23a32,0x3a5f9a,0x333333])}));b.position.y=.55;const t=new THREE.Mesh(new THREE.BoxGeometry(1.15,.55,1.2),new THREE.MeshLambertMaterial({color:0x223040}));t.position.y=1.15;g.add(b,t);scene.add(g);
- let n=nearest(400+rnd()*480,260+rnd()*380);while(inSquare(nodes[n]))n=nearest(400+rnd()*480,260+rnd()*380);cars.push({at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,v:7+rnd()*4})}
-const train=[0,1,2,3].map(i=>{const m=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.2,i?5.2:4.4),new THREE.MeshLambertMaterial({color:i?0x8a4636:0x2c3440}));scene.add(m);return m});
+const headMat=new THREE.MeshBasicMaterial({color:0x777766}),tailMat=new THREE.MeshBasicMaterial({color:0x772222});
+const wheelG=new THREE.CylinderGeometry(.33,.33,.25,10).rotateZ(Math.PI/2),dark=lam(0x17191c),glassM=new THREE.MeshPhongMaterial({color:0x223a4c,shininess:120});
+const cube=(w,h,d,m,x,y,z,to)=>part(new THREE.BoxGeometry(w,h,d),m,x,y,z,to);
+const cars=[];for(let i=0;i<14;i++){const g=new THREE.Group(),van=i%4==3,paint=new THREE.MeshPhongMaterial({color:pick([0xe0b23a,0xd8d8d8,0xb23a32,0x3a5f9a,0x333333,0x2f7d5a]),shininess:60});
+ cube(1.35,.55,2.6,paint,0,.62,0,g);if(van){cube(1.35,.85,1.9,paint,0,1.3,-.3,g);cube(1.2,.5,.1,glassM,0,1.38,.67,g)}else{cube(1.18,.5,1.35,glassM,0,1.13,-.15,g);cube(1.2,.09,1.05,paint,0,1.42,-.2,g)}
+ for(const x of[-.68,.68])for(const z of[-.85,.85])part(wheelG,dark,x,.34,z,g);
+ for(const x of[-.45,.45]){cube(.28,.18,.06,headMat,x,.68,1.32,g);cube(.28,.18,.06,tailMat,x,.68,-1.32,g)}
+ scene.add(g);let n=nearest(400+rnd()*480,260+rnd()*380);while(inSquare(nodes[n]))n=nearest(400+rnd()*480,260+rnd()*380);cars.push({at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,v:7+rnd()*4})}
+const train=[0,1,2,3,4].map(i=>{const g=new THREE.Group(),red=lam(0x8a3b2e),black=lam(0x252b33);
+ if(!i){cube(2,.5,4.8,black,0,-.5,0,g);part(new THREE.CylinderGeometry(.9,.9,2.8,14).rotateX(Math.PI/2),black,0,.55,.8,g);cube(2.1,2,1.8,red,0,.7,-1.4,g);part(new THREE.CylinderGeometry(.25,.35,1,8),red,0,1.8,1.6,g);cube(.5,.3,.1,headMat,0,.6,2.25,g)}
+ else{cube(2.1,.4,5,black,0,-.55,0,g);for(const z of[-1.2,1.2])cube(1.9,1.6,2.2,lam(pick([0xb4513a,0x3f6296,0xc7843a,0x6f7f52])),0,.45,z,g)}
+ for(const z of[-1.6,0,1.6])for(const x of[-.9,.9])part(wheelG,dark,x,-.85,z,g);scene.add(g);return g});
+const trolley=cube(2.4,.9,7.4,lam(0x59636b),X(1120),10.2,Z(495),scene),crate=cube(2.2,1.2,1.5,lam(0x3f6296),0,7,Z(495),scene);
+const puffs=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xbfbcb6,transparent:true,depthWrite:false}));scene.add(m);puffs.push({m,u:i/30,loco:i>=18})}
+function machines(now){
+ const gx=X(1120)+Math.sin(now*.00025)*9;trolley.position.x=crate.position.x=gx;crate.position.y=5.5+Math.sin(now*.0005)*2.6;
+ for(const q of puffs){const u=(q.u+now*(q.loco?.0004:.00009))%1,l=train[0],src=q.loco?[l.position.x,l.position.y+2.4,l.position.z]:[X(1188),35,Z(370)];
+  q.m.visible=!q.loco||l.visible;q.m.position.set(src[0]+u*u*(q.loco?2:14),src[1]+u*(q.loco?4:13),src[2]+Math.sin(u*9+q.u*20)*u*1.5);q.m.scale.setScalar(q.loco?.35+u:.9+u*3.2);q.m.material.opacity=.75*(1-u)}
+}
 const lens=rail.slice(1).map((p,i)=>Math.hypot(p[0]-rail[i][0],p[1]-rail[i][1])),total=lens.reduce((a,b)=>a+b);
 const onRail=s=>{for(let i=0;i<lens.length;i++){if(s<=lens[i]){const t=s/lens[i],a=rail[i],b=rail[i+1];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,Math.atan2(b[0]-a[0],b[1]-a[1])]}s-=lens[i]}return null};
 
@@ -503,6 +524,37 @@ function sky(){
 }
 function gloom(dt){wet+=([0,.45,.8][weather]-wet)*Math.min(1,dt*2);const g=new THREE.Color(0x6d7884).multiplyScalar(.3+.7*Math.min(1,hemi.intensity-.4));
  scene.background.lerp(g,wet);scene.fog.color.copy(scene.background);sun.intensity*=1-wet*.8;cloudMat.color.setScalar(1-wet*.55)}
+const dome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,16),new THREE.ShaderMaterial({side:1,depthWrite:false,fog:false,
+ uniforms:{hor:{value:new THREE.Color()},top:{value:new THREE.Color()},glow:{value:new THREE.Color()},dir:{value:new V()},k:{value:1}},
+ vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 hor,top,glow,dir;uniform float k;varying vec3 d;void main(){float h=clamp(d.y,0.,1.);vec3 c=mix(hor,top,pow(h,.6));float s=max(dot(d,dir),0.);c+=glow*(pow(s,900.)*1.5+pow(s,8.)*.25)*k;gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));
+dome.renderOrder=-1;scene.add(dome);
+const starPos=[];for(let i=0;i<700;i++){const a=rnd()*6.283,e=.08+rnd()*1.4;starPos.push(Math.cos(a)*Math.cos(e)*900,Math.sin(e)*900,Math.sin(a)*Math.cos(e)*900)}
+const stars=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(starPos,3)),new THREE.PointsMaterial({color:0xffffff,size:1.8,sizeAttenuation:false,transparent:true,fog:false,depthWrite:false}));scene.add(stars);
+const moon=new THREE.Mesh(new THREE.SphereGeometry(16,20,14),new THREE.MeshBasicMaterial({color:0xe9eefc,fog:false}));scene.add(moon);
+const zenith=new THREE.Color();let flash=0,nextFlash=6;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function heavens(dt){
+ const a=(clock-6)/12*Math.PI,el=Math.sin(a),light=Math.max(0,Math.min(1,el*2.5+.15)),u=dome.material.uniforms;
+ u.hor.value.copy(scene.background);zenith.set(0x070d20).lerp(new THREE.Color(0x4d86c2),light).lerp(scene.background,wet);u.top.value.copy(zenith);
+ u.dir.value.set(Math.cos(a)*250,el*260,-190).normalize();u.glow.value.set(0xffd9a0);u.k.value=el>-.05?1-wet:0;
+ dome.position.copy(cam.position);stars.position.copy(cam.position);stars.material.opacity=(1-light)*(1-wet);
+ moon.position.set(cam.position.x-Math.cos(a)*600,cam.position.y-el*520,cam.position.z-600);moon.visible=el<0&&wet<.6;
+ headMat.color.set(light<.6?0xfff3c0:0x777766);tailMat.color.set(light<.6?0xff3a2a:0x772222);
+ if(weather==2&&!calm){nextFlash-=dt;if(nextFlash<0){flash=.25;nextFlash=7+rnd()*12;sound.thunder()}}flash=Math.max(0,flash-dt);if(flash>.12||flash>0&&flash<.06)hemi.intensity+=2.5;
+ for(const c of clouds){const d=cam.position.distanceTo(c.position);c.visible=c.visible&&d>85}
+}
+/* sound is made on the spot, so there are no files to download */
+const sound=(()=>{let ac=null,on=false,river_,wind,rainG_,nextChirp=0,master;
+ const noise=()=>{const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){last=(last+Math.random()*.08-.04)*.98;d[i]=last*2+(Math.random()-.5)*.25}return b};
+ const bed=(type,freq)=>{const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noise();src.loop=true;f.type=type;f.frequency.value=freq;g.gain.value=0;src.connect(f).connect(g).connect(master);src.start(0,Math.random());return g.gain};
+ const tone=(f1,f2,len,vol,when=0)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(master);o.start(t);o.stop(t+len)};
+ return{toggle(){if(!ac){ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);river_=bed('bandpass',900);wind=bed('lowpass',300);rainG_=bed('highpass',1800)}on=!on;ac.resume();master.gain.value=on?1:0;return on},
+  thunder(){if(!on)return;const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+.4;src.buffer=noise();f.type='lowpass';f.frequency.value=140;g.gain.setValueAtTime(1.4,t);g.gain.exponentialRampToValueAtTime(.001,t+1.8);src.connect(f).connect(g).connect(master);src.start(t);src.stop(t+2)},
+  update(now){if(!on)return;const c=mode=='walk'?cam.position:ctl.target,near=Math.max(0,1-segDist(c.x,c.z,river)/45),high=mode=='walk'?0:Math.min(1,cam.position.distanceTo(ctl.target)/350);
+   river_.value=near*.35*(1-high*.6);wind.value=.12+high*.45+(weather?.15:0);rainG_.value=weather==2?.4:0;
+   if(now>nextChirp){nextChirp=now+600+Math.random()*2600;const day=clock>5.5&&clock<18.5;
+    if(day&&weather<2){const f=2200+Math.random()*1800;for(let i=0;i<3;i++)tone(f,f*(1.2+Math.random()*.3),.09,.05,i*.13)}else if(!day){for(let i=0;i<5;i++)tone(4300,4250,.035,.018,i*.06);nextChirp=now+700}}}}})();
+$('sound').onclick=()=>{const on=sound.toggle();$('sound').classList.toggle('on',on)};
 const fmt=t=>`${String(Math.floor(t)).padStart(2,'0')}:${String(Math.floor(t%1*60)).padStart(2,'0')}`;
 function step(dt,now){
  if(!paused){clock=(clock+dt/25)%24;$('time').value=clock;
@@ -512,12 +564,12 @@ function step(dt,now){
    const fx=Math.sin(c.mesh.rotation.y),fz=Math.cos(c.mesh.rotation.y),ahead=(x,z)=>{const dx=x-c.x,dz=z-c.z,f=dx*fx+dz*fz;return f>.2&&f<4.5&&Math.abs(dx*fz-dz*fx)<1.5};
    const blocked=cars.some(o=>o!==c&&Math.cos(o.mesh.rotation.y-c.mesh.rotation.y)>.5&&ahead(o.x,o.z))||folk.some(p=>p.mesh.visible&&ahead(p.x,p.z))||(mode=='walk'&&ahead(me.x,me.z));
    c.wait=blocked?(c.wait||0)+dt:0;move(c,blocked&&c.wait<5?0:dt*c.v);c.mesh.position.x+=fz*.75;c.mesh.position.z-=fx*.75}
-  const head=(now*.012)%(total+60);train.forEach((m,i)=>{const q=onRail(head-i*5.8);m.visible=!!q;if(q){m.position.set(q[0],roadY(q[0],q[1])+1.4,q[1]);m.rotation.y=q[2]}});
+  machines(now);const head=(now*.012)%(total+60);train.forEach((m,i)=>{const q=onRail(head-i*5.8);m.visible=!!q;if(q){m.position.set(q[0],roadY(q[0],q[1])+1.4,q[1]);m.rotation.y=q[2]}});
   fallTex.offset.y=(now*.0011)%1;
   foam.forEach(f=>{const u=(f.userData.u+now*.0007)%1,o=f.userData.o;f.position.set(X(1158+o*40)+Math.sin(u*6+o*9)*.6,.2+Math.sin(u*3.14)*1.8*o,Z(125)+5.5+u*4+o);f.scale.setScalar(.4+u*1.3)});
   const p=wg.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,x>X(1040)&&z<Z(120)?-1:Math.sin(x*.4+now*.002)*.12+Math.cos(z*.5+now*.0015)*.12)}p.needsUpdate=true;
  }
- sky();gloom(dt);if(!paused)scenery(dt,now);
+ sky();gloom(dt);if(!paused)scenery(dt,now);heavens(dt);sound.update(now);
  if(mode=='walk'){
   const f=-stick.y+(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0),r=stick.x+(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0);
   let vx=-Math.sin(yaw)*f+Math.cos(yaw)*r,vz=-Math.cos(yaw)*f-Math.sin(yaw)*r;
