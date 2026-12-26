@@ -37,6 +37,14 @@ button.on{background:var(--accent);color:#1b1b1b}
 <input id="time" type="range" min="0" max="24" step="0.1" value="8" aria-label="Time of day">
 <div><button id="fly" class="on">Fly</button><button id="walk">Walk</button><button id="meet">Meet someone</button><button id="run">Pause</button></div>
 </div>
+<div id="status" style="position:fixed;left:16px;right:16px;top:40%;text-align:center;background:var(--panel);border-radius:14px;padding:14px">Building the valley…</div>
+<script>
+(function(){var s=document.getElementById('status'),bad=function(m){s.style.display='';s.textContent='Could not start: '+m};
+addEventListener('error',function(e){if(!window.__valley)bad(e.message||('a file did not load '+((e.target&&e.target.src)||'')))},true);
+addEventListener('unhandledrejection',function(e){if(!window.__valley)bad(String(e.reason))});
+var c=document.createElement('canvas');if(!(c.getContext('webgl2')))setTimeout(function(){bad('this browser has 3D graphics (WebGL 2) switched off')},0);
+setTimeout(function(){if(!window.__valley&&s.textContent.indexOf('Could')<0)bad('the 3D library did not load. Check your connection and reload')},20000);})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -398,6 +406,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 for(const p of folk){plan(p,clock);move(p,20+rnd()*120)}
 let last=performance.now();
 renderer.setAnimationLoop(now=>{step(Math.min(.05,(now-last)/1000),now);last=now});
+$('status').style.display='none';
 window.__valley={look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
 </script>
 </body>
