@@ -114,6 +114,8 @@ function land(x,z){
 }
 const pads=[[180,440,19],[212,120,19],[1305,815,15],...'422,95 560,185 293,330 795,50 1240,230 1345,590 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').map(s=>[...s.split(',').map(Number),4])]
  .map(([a,b,r])=>[X(a),Z(b),r,land(X(a),Z(b))]);
+const quays=[[0,12],[0,14],[0,15],[9,2],[9,3],[25,1]].map(([r,i])=>({l:[roadSrc[r][i-1],roadSrc[r][i]],w:r<23?3.3:1.5}));
+const quayAt=(x,z)=>{let e=1e9;for(const q of quays)e=Math.min(e,segDist(x,z,q.l)-q.w);return e};
 function H(x,z){
  let h=land(x,z);
  for(const[px,pz,r,y]of pads){const d=Math.hypot(x-px,z-pz);if(d<r*1.8){const k=clamp((r*1.8-d)/(r*.8));h+=(y-h)*k}}
@@ -122,7 +124,7 @@ function H(x,z){
  if(lake(x,z))return Math.max(-2,6.7-segDist(x,z,bank)*.75+Math.sin(x*.9)*Math.cos(z*.7)*.25);
  const db=nearLake(x,z)?segDist(x,z,bank):99;if(db<18)h=Math.max(h,db<2.5?6.7+db*.8:1.9+6.8*clamp((18-db)/10));
  const d=segDist(x,z,river), w=riverWidth(x,z);
- if(d<w+4){const k=Math.max(0,(d-w)/4);h=-2.2+(h+2.2)*k}
+ if(d<w+4){const k=Math.max(0,(d-w)/4);h=-2.2+(h+2.2)*k;if(d>w-4){const e=quayAt(x,z);if(e<3)h=Math.max(h,1.9-Math.max(0,e)*1.6)}}
  return h;
 }
 const roadY=(x,z)=>Math.max(H(x,z),1.9)+.02;
@@ -159,11 +161,7 @@ const box=(w,h,d,c,x,y,z,ry,b)=>put(new THREE.BoxGeometry(w,h,d),c,x,y+h/2,z,ry,
 const cyl=(r1,r2,h,c,x,y,z,s=12)=>put(new THREE.CylinderGeometry(r1,r2,h,s),c,x,y+h/2,z);
 function hip(w,d,h,c,x,y,z,ry=0){const g=new THREE.ConeGeometry(Math.SQRT1_2,h,4);g.rotateY(Math.PI/4);g.scale(w,1,d);put(g,c,x,y+h/2,z,ry)}
 
-let groundGeo,groundTex;
-{ /* ground */
- const g=new THREE.PlaneGeometry(380,290,300,230);g.rotateX(-Math.PI/2);
- const p=g.attributes.position,col=[],c=new THREE.Color();
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=H(x,z);p.setY(i,h);
+function groundColor(c,x,z,h){
   const slope=Math.abs(H(x+1.2,z)-h)+Math.abs(H(x,z+1.2)-h);
   c.set(h<.3?0x6d6a55:slope>1.1||h>15?0x8b8a84:0x6f8a42);
   if(h>.3&&h<1.75&&slope<2)c.set(0xb3a57c);
@@ -176,6 +174,13 @@ let groundGeo,groundTex;
   if(x>X(985)&&x<X(1385)&&z>Z(320)&&z<Z(625))c.set(0x8d8b83);
   if(x>X(400)&&x<X(880)&&z>Z(250)&&z<Z(660)&&h<2.2&&h>1.6)c.set(0x8f9079);
   if(x>X(590)&&x<X(770)&&z>Z(840)&&z<Z(940))c.set(0xa98f66);
+  return c}
+let groundGeo,groundTex;
+{ /* ground */
+ const g=new THREE.PlaneGeometry(380,290,300,230);g.rotateX(-Math.PI/2);
+ const p=g.attributes.position,col=[],c=new THREE.Color();
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=H(x,z);p.setY(i,h);
+  groundColor(c,x,z,h);
   c.offsetHSL(0,0,(rnd()-.5)*.035);col.push(c.r,c.g,c.b)}
  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
  const n=document.createElement('canvas');n.width=n.height=128;const q=n.getContext('2d');q.fillStyle='#e4e4e4';q.fillRect(0,0,128,128);
@@ -309,6 +314,9 @@ const fence=(cx,cz,w,d,col,h=1.2)=>{const c=[[cx-w,cz-d],[cx+w,cz-d],[cx+w,cz+d]
   for(const o of[-2.2,3]){box(len,.45,.3,0xd9d5c8,mx+nx*o,9.6,mz+nz*o,ry);box(len,.1,.1,0x39424a,mx+nx*o,10.6,mz+nz*o,ry);const[px,pz]=damAt(t0,o);box(.12,.7,.12,0x39424a,px,10,pz)}
   if(spill(i))box(len,1.3,.3,0x8a3f2c,mx+nx*.2,7.55,mz+nz*.2,ry);
   props.push({x:mx+nx*1.5,z:mz+nz*1.5,w:len,d:7,ry});taken.push([mx+nx*2,mz+nz*2,5])}
+ for(const[t,d]of[[0,-1],[1,1]]){const[x,z,nx,nz]=damAt(t,.7),ry=Math.atan2(nx,nz),tx=nz*d,tz=-nx*d,cx=x+tx*3,cz=z+tz*3;
+  box(6.4,11.35,7,0xaaa598,cx,-2,cz,ry);box(5.6,3.4,6,0xc9c2b0,cx,9.35,cz,ry);hip(6.6,7,1.8,0x56616c,cx,12.75,cz,ry);
+  for(const k of[-3.04,3.04])box(1.1,1.5,.12,0x39424a,cx+nx*k,10.2,cz+nz*k,ry,glass);claim(cx,cz,6.4,7,ry,'site');taken.push([cx,cz,5])}
  /* piers between the gates */
  for(const i of[9,11,13,15]){const[x,z,nx,nz]=damAt(i/N),ry=Math.atan2(nx,nz);
   box(1.1,11.2,6.8,0xb1ada1,x+nx*1.4,-2,z+nz*1.4,ry);box(1.1,3,2.4,0xb1ada1,x+nx*4.4,-1,z+nz*4.4,ry);
@@ -464,18 +472,22 @@ solidMesh.castShadow=solidMesh.receiveShadow=true;scene.add(solidMesh);
 const winMat=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0xffc766,emissiveIntensity:0});scene.add(new THREE.Mesh(mergeGeometries(glass),winMat));
 
 /* hills beyond the map so the world never ends in a cliff */
-{const g=new THREE.PlaneGeometry(900,770,180,154).rotateX(-Math.PI/2),p=g.attributes.position,col=[],c=new THREE.Color();
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=Math.abs(x)<189&&Math.abs(z)<144,h=inside?-8:H(x,z);p.setY(i,h);
-  c.set(h<.3?0x6d6a55:h>27?0xeef2f4:h>15?0x8b8a84:0x6f8a42);c.offsetHSL(0,0,(rnd()-.5)*.035);col.push(c.r,c.g,c.b)}
- g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
- const tx=groundTex.clone();tx.repeat.set(40*900/380,30*770/290);tx.needsUpdate=true;
- const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:tx,color:new THREE.Color(1.25,1.25,1.25)}));m.receiveShadow=true;scene.add(m);
+/* texture coordinates carry straight on from the main ground */
+const carryUv=g=>{const p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+190)/380,(145-p.getZ(i))/290)};
+const land_=(g,under)=>{const p=g.attributes.position,col=[],c=new THREE.Color();
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=under?under(x,z):-1,h=d>6.5?-8:H(x,z)-(d>0?.3:0);p.setY(i,h);groundColor(c,x,z,h);c.offsetHSL(0,0,(rnd()-.5)*.035);col.push(c.r,c.g,c.b)}
+ g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();carryUv(g);
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:groundTex,color:new THREE.Color(1.25,1.25,1.25)}));m.receiveShadow=true;scene.add(m)};
+/* the river leaving the valley gets the same fine ground as the town */
+land_(new THREE.PlaneGeometry(90,175,72,140).rotateX(-Math.PI/2).translate(-144,0,232.5));
+{land_(new THREE.PlaneGeometry(900,770,180,154).rotateX(-Math.PI/2),(x,z)=>Math.max(Math.min(190-Math.abs(x),145-Math.abs(z)),Math.min(x+189,-99-x,z-145,320-z)));
  /* forest on the surrounding hills */
+ const c=new THREE.Color();
  const spots=[];for(let i=0;i<9000&&spots.length<3200;i++){const x=(rnd()-.5)*640,z=(rnd()-.5)*520;if(Math.abs(x)<191&&Math.abs(z)<146)continue;const h=H(x,z);if(h<1.6||h>25||segDist(x,z,rail)<5||segDist(x,z,river)<14||lake(x,z))continue;spots.push([x,h,z,.9+rnd()])}
  const cone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,5,6).translate(0,2.5,0),new THREE.MeshLambertMaterial({flatShading:true}),spots.length),mm=new THREE.Matrix4();
  spots.forEach(([x,y,z,k],i)=>{cone.setMatrixAt(i,mm.makeScale(k,k,k).setPosition(x,y-.4,z));cone.setColorAt(i,c.set(pick([0x2f4f2c,0x3a5c30,0x26432a,0x466634])))});scene.add(cone)}
 /* water: depth and current are baked into one small map that the shader reads */
-const WX=-200,WZ=-260,WW=400,WD=460;
+const WX=-200,WZ=-260,WW=400,WD=580;
 const sunDir={value:new V(0,1,0)};
 const info=new Uint8Array(WW*WD*4);
 for(let j=0;j<WD;j++)for(let i=0;i<WW;i++){const x=WX+i+.5,z=WZ+j+.5,still=nearLake(x,z)&&(lake(x,z)||segDist(x,z,bank)<3),d=still||segDist(x,z,river)<18?(still?7:.15)-H(x,z):-2;let fx=0,fz=.12;
@@ -504,7 +516,7 @@ fragmentShader:`uniform sampler2D tData,tWave;uniform float uTime,uLight,uRain;u
 #include <fog_pars_fragment>
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
 void main(){
- vec2 uv=(wp.xz-vec2(-200.,-260.))/vec2(400.,460.);vec4 t=texture2D(tData,uv);float d=t.r*8.-2.;vec2 fl=t.gb*2.-1.;
+ vec2 uv=(wp.xz-vec2(-200.,-260.))/vec2(400.,580.);vec4 t=texture2D(tData,uv);float d=t.r*8.-2.;vec2 fl=t.gb*2.-1.;
  if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){d=4.;fl=vec2(-.2,.5);}
  if(d<.02)discard;
  float p1=fract(uTime*.22),p2=fract(uTime*.22+.5),w=abs(p1*2.-1.);
@@ -514,12 +526,13 @@ void main(){
  float rings=0.;
  if(uRain>0.){vec2 c=floor(wp.xz/1.7),f=fract(wp.xz/1.7)-.5;float h=hash(c),ph=fract(uTime*1.3+h*7.);f-=(vec2(hash(c+3.1),hash(c+7.7))-.5)*.35;rings+=(1.-smoothstep(0.,.05,abs(length(f)-ph*.36)))*(1.-ph)*uRain;}
  for(int i=0;i<3;i++){float age=uFish[i].z;if(age<3.){vec2 o=wp.xz-uFish[i].xy;float r=length(o),k=(1.-smoothstep(0.,.3,abs(r-age*.8-.15)))*pow(1.-age/3.,2.);sl+=normalize(o+1e-4)*k*.3;rings+=k*.08;}}
+ float near=1.-.72*smoothstep(45.,230.,length(cameraPosition-wp));sl*=near;
  vec3 n=normalize(vec3(-sl.x,1.,-sl.y)),eye=normalize(cameraPosition-wp),r=reflect(-eye,n);r.y=abs(r.y);
  float fr=.04+.96*pow(1.-max(dot(eye,n),0.),4.);
  vec3 sky=mix(uSky*1.12,uSky*vec3(.42,.6,.86),smoothstep(0.,.75,r.y));
  sky=mix(sky,vec3(.028,.07,.032)*uLight,(1.-smoothstep(.4,3.6,d+(big.b-.5)*1.6))*.75);
  vec3 body=mix(vec3(.13,.23,.15),vec3(.008,.075,.1),smoothstep(.1,3.4,d))*uLight;
- vec3 col=mix(body,sky,clamp(fr*1.15+.1+(swell.b-.5)*.16+(big.b-.5)*.08,0.,.82));
+ vec3 col=mix(body,sky,clamp(fr*1.15+.1+((swell.b-.5)*.12+(big.b-.5)*.08)*near*near+(sin(wp.x*.047+wp.z*.031)+sin(wp.z*.073-wp.x*.019+uTime*.05))*.022,0.,.82));
  col+=uSunCol*(pow(max(dot(r,uSun),0.),260.)*2.2+pow(max(dot(r,uSun),0.),30.)*.12);
  col+=rings*.35*uLight;
  float al=max(mix(.3,.97,smoothstep(0.,2.4,d)),fr);
@@ -938,7 +951,7 @@ const audit=()=>{const out=[],tag=b=>b.tag+'@'+Math.round(b.x*4+724)+','+Math.ro
    if(t>.01&&t<.99&&u>.01&&u<.99){const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(H(x,z)<1)out.push('bridges cross roads '+r+','+r2+' at '+Math.round(x*4+724)+','+Math.round(z*4+543))}}});
  for(let i=1;i<rail.length;i++)for(let t=0;t<=1;t+=.05){const x=rail[i-1][0]+(rail[i][0]-rail[i-1][0])*t,z=rail[i-1][1]+(rail[i][1]-rail[i-1][1])*t;if(Math.abs(H(x,z)-1.9)>.3){out.push('rail not level '+Math.round(x*4+724)+','+Math.round(z*4+543));break}}
  return{things:boxes.length,towers:boxes.filter(b=>b.tag=='tower').length,buildings:boxes.filter(b=>b.tag=='building').length,fields:fields.length,faults:out}};
-window.__valley={audit,lake,depthAt,flocks,boats,damAt,clearLine,nodes,me,walkable,doors,cafes,clock:()=>clock,walkTo:(x,z,a)=>{me.set(x,0,z);yaw=a},cars,sim:n=>{for(let i=0;i<n;i++)step(.033,performance.now()+i*33,true)},look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
+window.__valley={audit,H,roadSrc,river,lake,depthAt,flocks,boats,damAt,clearLine,nodes,me,walkable,doors,cafes,clock:()=>clock,walkTo:(x,z,a)=>{me.set(x,0,z);yaw=a},cars,sim:n=>{for(let i=0;i<n;i++)step(.033,performance.now()+i*33,true)},look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
 </script>
 </body>
 </html>
