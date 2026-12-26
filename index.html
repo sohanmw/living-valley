@@ -116,7 +116,22 @@ const pads=[[180,440,19],[212,120,19],[1305,815,15],...'422,95 560,185 293,330 7
  .map(([a,b,r])=>[X(a),Z(b),r,land(X(a),Z(b))]);
 const quays=[[0,12],[0,14],[0,15],[9,2],[9,3],[25,1]].map(([r,i])=>({l:[roadSrc[r][i-1],roadSrc[r][i]],w:r<23?3.3:1.5}));
 const quayAt=(x,z)=>{let e=1e9;for(const q of quays)e=Math.min(e,segDist(x,z,q.l)-q.w);return e};
-function H(x,z){
+const DECK=9.66,damRoad=(()=>{const way=p=>spline(p,6),ends=[damAt(0,.4),damAt(1,.4)].map(p=>[p[0],p[1]]);
+ const west=way([...pts('960,180 950,140 985,108 1035,93'),ends[0]]),east=way([ends[1],...pts('1291,164 1298,196 1274,225 1240,250')]);
+ const climb=(l,up)=>{let d=0;const c=l.map((p,i)=>d+=i?Math.hypot(p[0]-l[i-1][0],p[1]-l[i-1][1]):0),L=c[c.length-1];return l.map((p,i)=>{const t=clamp(((up?c[i]:L-c[i])-2.5)/(L-4.5));return{x:p[0],z:p[1],y:1.92+(DECK-1.92)*(t*.7+t*t*(3-2*t)*.3)}})};
+ const deck=[];for(let i=1;i<24;i++){const[x,z]=damAt(i/24,.4);deck.push({x,z,y:DECK,deck:true})}
+ const out=[...climb(west,true),...deck,...climb(east,false)];for(const p of out)if(p.y>DECK-.01)p.deck=true;return out})();
+const damPts=damRoad.map(p=>[p.x,p.z]);roadSrc.push(damPts);
+const damBox=[0,1].map(j=>[Math.min(...damPts.map(p=>p[j]))-14,Math.max(...damPts.map(p=>p[j]))+14]);
+/* nearest point of that road: distance, height, and whether it is on the wall itself */
+function damNear(x,z){if(x<damBox[0][0]||x>damBox[0][1]||z<damBox[1][0]||z>damBox[1][1])return null;let d=1e9,y=0,deck=false;
+ for(let i=1;i<damRoad.length;i++){const a=damRoad[i-1],b=damRoad[i],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)),q=Math.hypot(x-a.x-t*dx,z-a.z-t*dz);if(q<d){d=q;y=a.y+(b.y-a.y)*t;deck=a.deck&&b.deck}}
+ return{d,y,deck}}
+/* cut through the rock and bank up the ground so the road sits on something */
+function H(x,z){const h=H0(x,z),r=damNear(x,z);if(!r||lake(x,z))return h;
+ if(r.deck)return Math.min(h,9.2+Math.max(0,r.d-3.6)*1.6);
+ const m=Math.max(0,r.d-3.4)*1.3;return Math.min(Math.max(h,r.y-.12-m),r.y-.12+m)}
+function H0(x,z){
  let h=land(x,z);
  for(const[px,pz,r,y]of pads){const d=Math.hypot(x-px,z-pz);if(d<r*1.8){const k=clamp((r*1.8-d)/(r*.8));h+=(y-h)*k}}
  const dr=segDist(x,z,rail);if(dr<30)h=Math.min(h,Math.max(1.9,1.9+(dr-5)*1.5));
@@ -127,7 +142,7 @@ function H(x,z){
  if(d<w+4){const k=Math.max(0,(d-w)/4);h=-2.2+(h+2.2)*k;if(d>w-4){const e=quayAt(x,z);if(e<3)h=Math.max(h,1.9-Math.max(0,e)*1.6)}}
  return h;
 }
-const roadY=(x,z)=>Math.max(H(x,z),1.9)+.02;
+const roadY=(x,z)=>{const r=damNear(x,z);return r&&r.d<3?r.y:Math.max(H(x,z),1.9)+.02};
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
@@ -174,6 +189,7 @@ function groundColor(c,x,z,h){
   if(x>X(985)&&x<X(1385)&&z>Z(320)&&z<Z(625))c.set(0x8d8b83);
   if(x>X(400)&&x<X(880)&&z>Z(250)&&z<Z(660)&&h<2.2&&h>1.6)c.set(0x8f9079);
   if(x>X(590)&&x<X(770)&&z>Z(840)&&z<Z(940))c.set(0xa98f66);
+  {const r=damNear(x,z);if(r&&!r.deck&&r.d<9&&!lake(x,z)&&h>1.6)c.set(r.d<3.6?0x97927f:r.d<7?0x64793d:c.getHex())}
   return c}
 let groundGeo,groundTex;
 { /* ground */
@@ -196,7 +212,7 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
    if(H(a[3],a[4])<.8&&!roadSrc.some(o=>o!==line0&&segDist(a[3],a[4],o)<w/2+.6)){box(.35,1,2,0xb8b2a4,a[0][0],a[2],a[0][2],Math.atan2(bx-ax,bz-az));box(.35,1,2,0xb8b2a4,a[1][0],a[2],a[1][2],Math.atan2(bx-ax,bz-az))}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
-roadSrc.forEach((l,i)=>{if(i<23){ribbon(l,5.6,0xaaa597,0,true);ribbon(l,3.4,0x55585c,.02,true)}else ribbon(l,1.9,0xc2a679,.01,true)});
+roadSrc.forEach((l,i)=>{if(i<23){ribbon(l,5.6,0xaaa597,0,true);ribbon(l,3.4,0x55585c,.02,true)}else if(l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
 const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<d)||segDist(x,z,rail)<d+.6;
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
@@ -280,6 +296,18 @@ function shop(x,z,w,d,h,ry){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x
  '422,95 560,185 293,330 795,50 1240,230 1345,590 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').forEach(s=>{const[a,b]=s.split(',').map(Number),at=place(X(a),Z(b),4.6,4.6,0,{slope:2.4},14)||{x:X(a),z:Z(b)},x=at.x,z=at.z,y=H(x,z)-.5;claim(x,z,4.6,4.6,0,'tower');
   for(const[i,j]of[[-1,-1],[1,-1],[-1,1],[1,1]])box(.35,8,.35,0x5a4a3a,x+i,y,z+j);box(3.6,2,3.6,0x77736a,x,y+8,z);hip(4.6,4.6,1.6,0x38424c,x,y+10,z);taken.push([x,z,3])});
 }
+{ /* the road over the dam */
+ const strip=(off,w,lift,col,from,to)=>{const v=[];for(let i=from;i<to;i++){const q=k=>{const p=damRoad[k],a=damRoad[Math.max(0,k-1)],b=damRoad[Math.min(damRoad.length-1,k+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1,nx=-(b.z-a.z)/l,nz=(b.x-a.x)/l;return[-w/2,w/2].map(u=>[p.x+nx*(off+u),p.y+lift,p.z+nz*(off+u)])};
+   const[a0,a1]=q(i),[b0,b1]=q(i+1);v.push(...a0,...a1,...b0,...a1,...b1,...b0)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,col,0,0,0)};
+ const n=damRoad.length-1;
+ for(let i=0;i<n;i++)if(!damRoad[i].deck||!damRoad[i+1].deck)strip(0,5.4,0,0xaaa597,i,i+1);
+ strip(0,3.6,.035,0x4f5257,0,n);for(const k of[-1.6,1.6])strip(k,.1,.05,0xd8d4c6,0,n);
+ let run=0;for(let i=1;i<=n;i++){const a=damRoad[i-1],b=damRoad[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),ry=Math.atan2(dx,dz);
+  for(;run<l;run+=2.2){const t=run/l,x=a.x+dx*t,z=a.z+dz*t,y=a.y+(b.y-a.y)*t;box(.14,.03,1,0xe8e4d8,x,y+.04,z,ry);
+   if(!a.deck&&y>3.2)for(const k of[-2.55,2.55])box(.18,.7,.18,0xd9d5c8,x+dz/l*k,y,z-dx/l*k)}
+  run-=l}
+}
 { /* industry */
  const big=(a,b,w,d,h,roof=0x6c7884)=>{let s=null;for(const k of[1,.8,.65,.5]){s=place(X(a),Z(b),w*k,d*k,0,{street:3,track:2,gap:.8},20);if(s)break}if(!s)return;const x=s.x,z=s.z;w=s.w;d=s.d;building(x,z,w,d,h,0xb4ada0,roof,0,true);for(let i=-d/2+1;i<d/2;i+=2)box(w,.35,.5,0x56616c,x,H(x,z)+h+.2,z+i)};
  big(1250,378,23,20,8);big(1225,495,19,29,7);big(1315,460,12,13,5,0x53657a);big(1390,455,6,20,5);big(1125,340,10,11,5);big(1055,585,13,8,4);big(1085,590,12,7,4);big(1270,600,13,8,4);big(1335,520,10,9,3);big(1050,395,11,6,3);
@@ -310,28 +338,19 @@ const fence=(cx,cz,w,d,col,h=1.2)=>{const c=[[cx-w,cz-d],[cx+w,cz-d],[cx+w,cz+d]
   for(const[t,edge]of[[t0,i==9||i==0],[t1,i==14||i==N-1]])if(edge){quad(P(t,-1.6,-2),P(t,5.6,-2),P(t,prof(9),9),P(t,-1.6,9),0x99958a);quad(P(t,prof(9),9),P(t,5.6,-2),P(t,-1.6,-2),P(t,-1.6,9),0x99958a)}
   /* road deck, parapets and railings */
   const tm=(t0+t1)/2,[mx,mz,nx,nz]=damAt(tm),ry=Math.atan2(nx,nz),len=Math.hypot(...[0,1].map(j=>damAt(t1)[j]-damAt(t0)[j]))+.25;
-  box(len,.5,5.4,0x6a6c6e,mx+nx*.4,9.1,mz+nz*.4,ry);
+  box(len,.5,5.4,0xaaa597,mx+nx*.4,9.1,mz+nz*.4,ry);
   for(const o of[-2.2,3]){box(len,.45,.3,0xd9d5c8,mx+nx*o,9.6,mz+nz*o,ry);box(len,.1,.1,0x39424a,mx+nx*o,10.6,mz+nz*o,ry);const[px,pz]=damAt(t0,o);box(.12,.7,.12,0x39424a,px,10,pz)}
   if(spill(i))box(len,1.3,.3,0x8a3f2c,mx+nx*.2,7.55,mz+nz*.2,ry);
   props.push({x:mx+nx*1.5,z:mz+nz*1.5,w:len,d:7,ry});taken.push([mx+nx*2,mz+nz*2,5])}
- for(const[t,d]of[[0,-1],[1,1]]){const[x,z,nx,nz]=damAt(t,.7),ry=Math.atan2(nx,nz),tx=nz*d,tz=-nx*d,cx=x+tx*3,cz=z+tz*3;
-  box(6.4,11.35,7,0xaaa598,cx,-2,cz,ry);box(5.6,3.4,6,0xc9c2b0,cx,9.35,cz,ry);hip(6.6,7,1.8,0x56616c,cx,12.75,cz,ry);
-  for(const k of[-3.04,3.04])box(1.1,1.5,.12,0x39424a,cx+nx*k,10.2,cz+nz*k,ry,glass);claim(cx,cz,6.4,7,ry,'site');taken.push([cx,cz,5])}
  /* piers between the gates */
  for(const i of[9,11,13,15]){const[x,z,nx,nz]=damAt(i/N),ry=Math.atan2(nx,nz);
-  box(1.1,11.2,6.8,0xb1ada1,x+nx*1.4,-2,z+nz*1.4,ry);box(1.1,3,2.4,0xb1ada1,x+nx*4.4,-1,z+nz*4.4,ry);
-  if(i<15){const[px,pz,qx,qz]=damAt((i+1)/N),r2=Math.atan2(qx,qz);box(1.6,1,1.2,0x59636b,px+qx*.2,9.6,pz+qz*.2,r2);box(.2,2.2,.2,0x39424a,px+qx*.2,7.6,pz+qz*.2,r2)}}
+  box(1.1,11.2,6.8,0xb1ada1,x+nx*1.4,-2,z+nz*1.4,ry);box(1.1,3,2.4,0xb1ada1,x+nx*4.4,-1,z+nz*4.4,ry);}
  for(let i=2;i<N;i+=4){const[x,z]=damAt(i/N,3);cyl(.09,.11,2.6,0x2e3438,x,9.6,z,6);put(new THREE.SphereGeometry(.32,8,6),0xfff0c0,x,12.4,z,0,glass)}
  /* intake tower standing in the lake */
  {const[x,z,nx,nz]=damAt(.8,-8),ry=Math.atan2(nx,nz);cyl(2.2,2.5,13,0xb6b2a6,x,-2,z,14);cyl(2.6,2.6,.5,0x8f8b80,x,11,z,14);put(new THREE.ConeGeometry(2.7,1.8,14),0x5b6a72,x,12.4,z);
   for(let k=0;k<8;k++){const a=k/8*6.283;box(.5,.9,.14,0x39424a,x+Math.sin(a)*2.22,9.4,z+Math.cos(a)*2.22,a,glass)}
   const[dx,dz]=damAt(.8,-1.5);box(1.4,.3,Math.hypot(dx-x,dz-z),0x8f8b80,(x+dx)/2,9.3,(z+dz)/2,ry);claim(x,z,5,5,0,'site')}
- /* powerhouse and penstocks at the foot of the wall */
- {const t=.18,[x,z,nx,nz]=damAt(t,9.5),ry=Math.atan2(nx,nz),sx=Math.cos(ry),sz=-Math.sin(ry);
-  box(12,4,8,0x8f8b80,x,-2,z,ry);box(10,4.2,6,0xc9c2b0,x,2,z,ry);box(10.6,.5,6.6,0x56616c,x,6.2,z,ry);
-  for(let u=-3.6;u<=3.6;u+=1.8)for(const k of[-3.04,3.04])box(.9,1.8,.12,0x39424a,x+sx*u+nx*k,3.2,z+sz*u+nz*k,ry,glass);
-  for(const u of[-2.4,2.4]){const a=new V(x+sx*u-nx*3,3.6,z+sz*u-nz*3),[px,pz]=damAt(t+u/48,2.6),b=new V(px,6,pz),d=b.clone().sub(a),g=new THREE.CylinderGeometry(.6,.6,d.length(),10);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0,1,0),d.normalize()));put(g,0x5d6b73,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2)}
-  claim(x,z,12,8,ry,'site')}
+
 }
 { /* monastery: walls, cloister garden, cypresses */
  const x=X(180),z=Z(440);
@@ -661,7 +680,7 @@ function route(a,b,car){const from=new Map([[a,-1]]),q=[a];for(let h=0;h<q.lengt
  for(const[a,b,w,d,col]of fields){const x=px(X(a)-w/2),y=pz(Z(b)-d/2);q.fillStyle=col;q.fillRect(x,y,w*k,d*k);q.fillStyle='rgba(90,66,20,.35)';for(let i=1.2;i<w-.6;i+=2)q.fillRect(x+i*k,y+4,.55*k,d*k-8)}
  const stroke=(list,w,col,dash=[])=>{q.strokeStyle=col;q.lineWidth=w*k;q.setLineDash(dash.map(v=>v*k));q.beginPath();for(const l of list)l.forEach(([x,z],i)=>q[i?'lineTo':'moveTo'](px(x),pz(z)));q.stroke()};
  const paved=roadSrc.slice(0,23);
- stroke(roadSrc.slice(23),1.9,'#b3996d');stroke(paved,5.6,'#a9a496');stroke(paved,3.7,'#d8d4c6');stroke(paved,3.4,'#4f5257');
+ stroke(roadSrc.slice(23).filter(l=>l!==damPts),1.9,'#b3996d');stroke(paved,5.6,'#a9a496');stroke(paved,3.7,'#d8d4c6');stroke(paved,3.4,'#4f5257');
  const junctions=nodes.filter(n=>n.paved&&n.e.size>2);
  stroke(paved,.14,'#e9e5d5',[1.2,1.4]);
  q.fillStyle='#4f5257';for(const j of junctions){q.beginPath();q.arc(px(j.x),pz(j.z),2.9*k,0,7);q.save();q.clip();stroke(paved,3.4,'#4f5257');q.restore()}
@@ -876,7 +895,8 @@ $('sound').onclick=()=>{const on=sound.toggle();$('sound').classList.toggle('on'
 const fmt=t=>`${String(Math.floor(t)).padStart(2,'0')}:${String(Math.floor(t%1*60)).padStart(2,'0')}`;
 const solidAt=[...boxes.filter(b=>b.tag!='field'&&b.tag!='open'&&b.tag!='cafe'),...props];
 const inside=(b,x,z,m)=>{const dx=x-b.x,dz=z-b.z,c=Math.cos(b.ry),s=Math.sin(b.ry);return Math.abs(dx*c-dz*s)<b.w/2+m&&Math.abs(dx*s+dz*c)<b.d/2+m};
-const walkable=(x,z)=>!lake(x,z)&&(H(x,z)>.6||nearRoad(x,z,1.8))&&!solidAt.some(b=>Math.abs(b.x-x)<16&&Math.abs(b.z-z)<16&&inside(b,x,z,.35))&&Math.abs(x)<180&&Math.abs(z)<135;
+const onDam=(x,z)=>{const r=damNear(x,z);return!!r&&r.d<2.3};
+const walkable=(x,z)=>onDam(x,z)||!lake(x,z)&&(H(x,z)>.6||nearRoad(x,z,1.8))&&!solidAt.some(b=>Math.abs(b.x-x)<16&&Math.abs(b.z-z)<16&&inside(b,x,z,.35))&&Math.abs(x)<180&&Math.abs(z)<135;
 function step(dt,now,quiet){
  if(!paused){clock=(clock+dt/25)%24;$('time').value=clock;
   meetings(dt);
@@ -951,7 +971,7 @@ const audit=()=>{const out=[],tag=b=>b.tag+'@'+Math.round(b.x*4+724)+','+Math.ro
    if(t>.01&&t<.99&&u>.01&&u<.99){const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(H(x,z)<1)out.push('bridges cross roads '+r+','+r2+' at '+Math.round(x*4+724)+','+Math.round(z*4+543))}}});
  for(let i=1;i<rail.length;i++)for(let t=0;t<=1;t+=.05){const x=rail[i-1][0]+(rail[i][0]-rail[i-1][0])*t,z=rail[i-1][1]+(rail[i][1]-rail[i-1][1])*t;if(Math.abs(H(x,z)-1.9)>.3){out.push('rail not level '+Math.round(x*4+724)+','+Math.round(z*4+543));break}}
  return{things:boxes.length,towers:boxes.filter(b=>b.tag=='tower').length,buildings:boxes.filter(b=>b.tag=='building').length,fields:fields.length,faults:out}};
-window.__valley={audit,H,roadSrc,river,lake,depthAt,flocks,boats,damAt,clearLine,nodes,me,walkable,doors,cafes,clock:()=>clock,walkTo:(x,z,a)=>{me.set(x,0,z);yaw=a},cars,sim:n=>{for(let i=0;i<n;i++)step(.033,performance.now()+i*33,true)},look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
+window.__valley={audit,damRoad,roadY,H,roadSrc,river,lake,depthAt,flocks,boats,damAt,clearLine,nodes,me,walkable,doors,cafes,clock:()=>clock,walkTo:(x,z,a)=>{me.set(x,0,z);yaw=a},cars,sim:n=>{for(let i=0;i<n;i++)step(.033,performance.now()+i*33,true)},look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
 </script>
 </body>
 </html>
