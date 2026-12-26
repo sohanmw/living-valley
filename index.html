@@ -459,7 +459,7 @@ function step(dt,now){
  pin.visible=!!sel;if(sel)pin.position.set(sel.x,roadY(sel.x,sel.z)+4+Math.sin(now*.005)*.3,sel.z);
  $('clock').textContent='Living Valley · '+fmt(clock);
  renderer.render(scene,cam);
- for(const q of bubbles){q.t-=paused?0:dt;const s=q.t>0&&q.p.mesh.visible&&cam.position.distanceTo(q.p.mesh.position)<90?toScreen(tmp2.copy(q.p.mesh.position).setY(q.p.mesh.position.y+2.8)):null;q.e.style.display=s?'':'none';if(s){q.e.style.left=s[0]+'px';q.e.style.top=s[1]+'px'}}
+ for(const q of bubbles){q.t-=paused?0:dt;const s=q.p&&q.t>0&&q.p.mesh.visible&&cam.position.distanceTo(q.p.mesh.position)<90?toScreen(tmp2.copy(q.p.mesh.position).setY(q.p.mesh.position.y+2.8)):null;q.e.style.display=s?'':'none';if(s){q.e.style.left=s[0]+'px';q.e.style.top=s[1]+'px'}}
  for(const k of marks){const s=showNames?toScreen(k.p):null;k.el.style.display=s?'':'none';if(s){k.el.style.left=s[0]+'px';k.el.style.top=s[1]+'px'}}
 }
 window.claude?.hot?.snapshot(()=>({clock}));
@@ -468,7 +468,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 /* start everyone partway into their morning */
 for(const p of folk){plan(p,clock);move(p,20+rnd()*120)}
 let last=performance.now();
-renderer.setAnimationLoop(now=>{step(Math.min(.05,(now-last)/1000),now);last=now});
+renderer.setAnimationLoop(now=>{step(Math.max(0,Math.min(.05,(now-last)/1000)),now);last=now});
 $('status').style.display='none';
 window.__valley={look:(a,b,c,d,e)=>{setMode('fly');closeCard();ctl.target.set(a,2,b);cam.position.set(c,d,e)},select,setMode,folk,set:t=>clock=t};
 </script>
