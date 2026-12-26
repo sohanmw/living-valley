@@ -59,7 +59,7 @@ const X=p=>(p-724)/4, Z=p=>(p-543)/4;
 const pts=s=>s.split(' ').map(q=>{const[a,b]=q.split(',').map(Number);return[X(a),Z(b)]});
 
 const river=pts('1180,150 1175,185 1090,195 1030,215 1000,255 975,300 925,345 925,400 950,445 965,500 930,540 895,575 850,610 790,650 720,690 650,700 560,705 480,720 450,760 420,810 370,850 340,900 355,970 310,1030 250,1100');
-const PAVED=29;
+const PAVED=33;
 const roadSrc=[
  /* town streets */
  '330,450 360,400 420,330 470,300 530,240 610,215 640,245 660,290 730,295 800,265 850,285 865,340 870,420 870,460 860,550 800,555 720,570 640,575 560,560 520,520 500,470 440,430 420,390 420,330',
@@ -72,12 +72,13 @@ const roadSrc=[
  '870,420 915,428 985,430',
  /* tarmac out to both ends of the dam road */
  '800,265 850,235 910,225 985,242 1060,262 1110,300','860,550 915,562 965,590 990,610','985,430 1000,500 990,610',
+ /* industry: the avenue, two cross streets and the depot road */
+ '1110,300 1150,350 1172,390 1180,420 1180,545 1180,628 1168,682 1140,720','985,430 1040,422 1110,420 1180,420','1000,500 1050,538 1110,546 1180,545','1240,860 1200,895 1120,915',
  /* station approach */
  '990,610 1200,630 1240,600 1290,566 1346,558',
  /* link roads from the two highway exits */
  '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103','990,610 1060,660 1140,720 1200,800 1240,860 1264,920 1264,991 1264,1103',
  '390,740 420,770 480,790',
- '1000,500 1100,500 1180,540 1200,630','990,430 1100,400 1180,430 1180,540',
  /* country tracks */
  '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','1310,830 1400,800 1400,650 1350,590',
  '480,790 440,830 390,870 300,900 200,960 130,1000',
@@ -95,12 +96,21 @@ river.push(...pts('150,1400 80,1800'));
 const spline=(P,n=4)=>{const out=[];for(let i=0;i<P.length-1;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[i+1],d=P[Math.min(P.length-1,i+2)];for(let k=0;k<n;k++){const t=k/n;out.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t)))}}out.push(P[P.length-1]);return out};
 for(const i of[PAVED-3,PAVED-2,PAVED-1]){const P=roadSrc[i],o=[P[0]];for(let k=1;k<P.length;k++){const[ax,az]=P[k-1],[bx,bz]=P[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5)||1;for(let j=1;j<=n;j++)o.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n])}
  for(let pass=0;pass<40;pass++)for(let k=1,prev=o[0];k<o.length-1;k++){const cur=o[k];o[k]=[0,1].map(j=>cur[j]*.5+(prev[j]+o[k+1][j])*.25);prev=cur}roadSrc[i]=o}
+/* put a shared point on a road, so traffic can turn there */
+const joinAt=(i,[x,z])=>{const l=roadSrc[i];let best=1e9,at=1,pt;for(let k=1;k<l.length;k++){const[ax,az]=l[k-1],[bx,bz]=l[k],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1))),d=Math.hypot(x-ax-t*dx,z-az-t*dz);if(d<best){best=d;at=k;pt=[ax+t*dx,az+t*dz]}}l.splice(at,0,pt);return pt};
+{const[av,north,yard,depot]=[PAVED-7,PAVED-6,PAVED-5,PAVED-4],A=roadSrc[av];
+ const atStation=joinAt(PAVED-3,A[5]),atLink=joinAt(PAVED-1,A[A.length-1]);A[5]=atStation;A[A.length-1]=atLink;roadSrc[depot][0]=joinAt(PAVED-1,roadSrc[depot][0]);
+ const pins=[A[3],A[4],A[5]];
+ for(const i of[av,north,yard,depot]){const P=roadSrc[i],o=[P[0]],fix=new Set([0]);for(let k=1;k<P.length;k++){const[ax,az]=P[k-1],[bx,bz]=P[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5)||1;for(let j=1;j<=n;j++)o.push(j==n?P[k]:[ax+(bx-ax)*j/n,az+(bz-az)*j/n]);if(pins.includes(P[k]))fix.add(o.length-1)}
+  for(let pass=0;pass<30;pass++)for(let k=1,prev=o[0];k<o.length-1;k++){const cur=o[k];if(!fix.has(k))o[k]=[0,1].map(j=>cur[j]*.5+(prev[j]+o[k+1][j])*.25);prev=cur}roadSrc[i]=o}}
 river.unshift([X(1174),Z(106)]);river.splice(0,river.length,...spline(river,3));
 /* laid out as straights, then eased into curves so the track never wobbles */
 const rail=(()=>{const P=pts('1800,-220 1520,40 1440,150 1393,225 1360,260 1345,310 1365,370 1422,460 1422,640 1470,700 1560,735 1850,810'),o=[P[0]];for(let k=1;k<P.length;k++){const[ax,az]=P[k-1],[bx,bz]=P[k],n=Math.ceil(Math.hypot(bx-ax,bz-az)/3.5)||1;for(let j=1;j<=n;j++)o.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n])}
  for(let pass=0;pass<14;pass++)for(let k=1,prev=o[0];k<o.length-1;k++){const cur=o[k];o[k]=[0,1].map(j=>cur[j]*.5+(prev[j]+o[k+1][j])*.25);prev=cur}return o})();
 /* the station stands beside the straight stretch of line */
 const STN={x0:150,x1:179,z0:-14,z1:24},inStation=(x,z,m=0)=>x>STN.x0-m&&x<STN.x1+m&&z>STN.z0-m&&z<STN.z1+m;
+/* the rocky hill beside the avenue, cut level for the lorry depot */
+const DEPOT={x0:X(1068),x1:X(1218),z0:Z(848),z1:Z(978)},inDepot=(x,z,m=0)=>x>DEPOT.x0-m&&x<DEPOT.x1+m&&z>DEPOT.z0-m&&z<DEPOT.z1+m;
 /* terrain */
 const peaks=[[90,60,190,30],[220,130,150,24],[300,230,110,14],[20,330,90,13],[295,350,70,10],[175,450,120,9,.55],[960,40,110,18],[1100,70,120,15],[1390,130,160,24],[1330,40,110,18],[560,180,50,6],[915,290,65,9],[1240,255,75,10],[1340,640,70,10],[1150,860,170,13],[1300,820,100,11,.5],[1130,950,120,11],[140,940,70,7],[920,710,50,4],[30,120,110,20]].map(p=>[X(p[0]),Z(p[1]),p[2]/4,p[3],p[4]||.15]);
 const segDist=(x,z,l)=>{let m=1e9;for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]=l[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));m=Math.min(m,Math.hypot(x-ax-t*dx,z-az-t*dz))}return m};
@@ -197,6 +207,7 @@ function H0(x,z){
  for(const[px,pz,r,y]of pads){const d=Math.hypot(x-px,z-pz);if(d<r*1.8){const k=clamp((r*1.8-d)/(r*.8));h+=(y-h)*k}}
  const dr=segDist(x,z,rail);if(dr<30)h=Math.min(h,Math.max(1.9,1.9+(dr-5)*1.5));
  {const q=Math.hypot(Math.max(0,STN.x0-x,x-STN.x1),Math.max(0,STN.z0-z,z-STN.z1));if(q<7)h+=(1.9-h)*clamp((7-q)/5)}
+ {const q=Math.hypot(Math.max(0,DEPOT.x0-x,x-DEPOT.x1),Math.max(0,DEPOT.z0-z,z-DEPOT.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
  /* the lake bed slopes away from a ragged shore */
  if(lake(x,z))return Math.max(-2,6.7-segDist(x,z,bank)*.75+Math.sin(x*.9)*Math.cos(z*.7)*.25);
  const db=nearLake(x,z)?segDist(x,z,bank):99;if(db<18)h=Math.max(h,db<2.5?6.7+db*.8:1.9+6.8*clamp((18-db)/10));
@@ -275,7 +286,7 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
 roadSrc.forEach((l,i)=>{if(i>=PAVED&&l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
-const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||inStation(x,z,d)||hwClear(x,z,d);
+const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||inStation(x,z,d)||inDepot(x,z,d)||hwClear(x,z,d);
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
 const boxes=[],props=[],doors=[],signs=[];
@@ -356,6 +367,8 @@ function shop(x,z,w,d,h,ry){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x
  [[-9,-3,11],[0,-8,13],[8,-2,7],[3,7,5]].forEach(([a,b,h])=>(props.push({x:x+a,z:z+b,w:4,d:4,ry:0}),cyl(2.2,2.6,h,0xa59b86,x+a,H(x+a,z+b)-.8,z+b,8)));taken.push([x,z,13]);
 }
 { /* watchtowers */
+/* keep the depot ground clear before anything is put down */
+claim((DEPOT.x0+DEPOT.x1)/2,(DEPOT.z0+DEPOT.z1)/2,DEPOT.x1-DEPOT.x0,DEPOT.z1-DEPOT.z0,0,'open');
  '422,95 560,185 293,330 795,50 1240,230 1270,540 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').forEach(s=>{const[a,b]=s.split(',').map(Number),at=place(X(a),Z(b),4.6,4.6,0,{slope:2.4},32)||{x:X(a),z:Z(b)},x=at.x,z=at.z,y=H(x,z)-.5;claim(x,z,4.6,4.6,0,'tower');
   for(const[i,j]of[[-1,-1],[1,-1],[-1,1],[1,1]])box(.35,8,.35,0x5a4a3a,x+i,y,z+j);box(3.6,2,3.6,0x77736a,x,y+8,z);hip(4.6,4.6,1.6,0x38424c,x,y+10,z);taken.push([x,z,3])});
 }
@@ -426,14 +439,19 @@ const semaphores=[];
  {const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d');q.fillStyle='#f6f1e0';q.beginPath();q.arc(64,64,60,0,7);q.fill();q.lineWidth=7;q.strokeStyle='#222';q.stroke();q.lineWidth=6;q.beginPath();q.moveTo(64,22);q.lineTo(64,64);q.lineTo(92,76);q.stroke();
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;for(const s of[-1,1]){const m=new THREE.Mesh(new THREE.CircleGeometry(.6,24),new THREE.MeshLambertMaterial({map:t}));m.position.set(bx+s*2.73,Y+4.75,bz);m.rotation.y=s*Math.PI/2;scene.add(m)}}
 }
+{ /* lorry depot ground: gravel, kept clear for stage three */
+ box(DEPOT.x1-DEPOT.x0,.04,DEPOT.z1-DEPOT.z0,0x8c877c,(DEPOT.x0+DEPOT.x1)/2,1.9,(DEPOT.z0+DEPOT.z1)/2);
+}
 { /* industry */
  const big=(a,b,w,d,h,roof=0x6c7884)=>{let s=null;for(const k of[1,.8,.65,.5]){s=place(X(a),Z(b),w*k,d*k,0,{street:3,track:2,gap:.8},20);if(s)break}if(!s)return;const x=s.x,z=s.z;w=s.w;d=s.d;building(x,z,w,d,h,0xb4ada0,roof,0,true);for(let i=-d/2+1;i<d/2;i+=2)box(w,.35,.5,0x56616c,x,H(x,z)+h+.2,z+i)};
  big(1250,378,23,20,8);big(1225,495,19,29,7);big(1315,460,12,13,5,0x53657a);big(1390,455,6,20,5);big(1125,340,10,11,5);big(1055,585,13,8,4);big(1085,590,12,7,4);big(1270,600,13,8,4);big(1335,520,10,9,3);big(1050,395,11,6,3);
  const ch=place(X(1188),Z(370),3,3,0,{},20),x=ch.x,z=ch.z;claim(x,z,3,3,0,'chimney');for(let i=0;i<8;i++)cyl(1.3-i*.05,1.4-i*.05,3.6,i>4&&i%2?0xeeeae0:0xa5503c,x,1.8+i*3.6,z,10);
  for(const[a,b,r,h]of[[1048,355,4,11],[1070,385,2,14],[1255,325,3,6],[1286,325,4,8],[1318,328,3.4,8]]){const t=place(X(a),Z(b),r*2,r*2,0,{track:2},20);if(t){claim(t.x,t.z,r*2,r*2,0,'tank');cyl(r,r,h,0xaaa59a,t.x,1.8,t.z,18)}}
- const cc=[0xb4513a,0x3f6296,0xc7843a,0x6f7f52,0x9a3f48];
+ const cc=[0xb4513a,0x3f6296,0xc7843a,0x6f7f52,0x9a3f48];let seed=5;const own=()=>(seed=seed*48271%2147483647)/2147483647;
  for(const[a,b,n,m]of[[1035,450,2,9],[1020,545,9,3],[1110,455,4,2],[1158,545,2,6],[1268,438,2,4]])
-  for(let i=0;i<n;i++)for(let j=0;j<m;j++){const s=1+Math.floor(rnd()*2.4);if(fault({x:X(a)+i*2.5,z:Z(b)+j*1.9,w:2.2,d:1.5,ry:0},{gap:.1}))continue;claim(X(a)+i*2.5,Z(b)+j*1.9,2.2,1.5,0,'crate');for(let k=0;k<s;k++)box(2.2,1.2,1.5,pick(cc),X(a)+i*2.5,1.9+k*1.22,Z(b)+j*1.9)}
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){const s=1+Math.floor(own()*2.4);if(fault({x:X(a)+i*2.5,z:Z(b)+j*1.9,w:2.2,d:1.5,ry:0},{gap:.1}))continue;claim(X(a)+i*2.5,Z(b)+j*1.9,2.2,1.5,0,'crate');for(let k=0;k<s;k++)box(2.2,1.2,1.5,cc[own()*cc.length|0],X(a)+i*2.5,1.9+k*1.22,Z(b)+j*1.9)}
+ /* the crates have their own dice; these throws keep the rest of the town as it was */
+ for(let k=0;k<185;k++)rnd();
  const gx=X(1120),gz=Z(495);for(const i of[-11,11])for(const j of[-3,3])box(.8,9,.8,0xe0a920,gx+i,1.8,gz+j);for(const j of[-3,3])box(25,1,1,0xf0bb2a,gx,10,gz+j);box(3,1.5,7,0xe0a920,gx+2,10.5,gz);
  for(const l of['985,335 1090,305 1370,305 1400,330','985,335 975,610 1000,625 1200,635 1330,625 1385,560'])
   pts(l).forEach((p,i,a)=>{if(!i)return;const q=a[i-1],dx=p[0]-q[0],dz=p[1]-q[1],n=Math.ceil(Math.hypot(dx,dz)/3);for(let k=0;k<n;k++){const x=q[0]+dx*k/n,z=q[1]+dz*k/n;if(!nearRoad(x,z,3)&&!fault({x,z,w:.5,d:3,ry:Math.atan2(dx,dz)},{street:3,track:1.6,gap:0}))box(.5,1.8,3,0x9c988c,x,H(x,z)-.1,z,Math.atan2(dx,dz))}});
