@@ -62,11 +62,11 @@ const river=pts('1180,150 1175,185 1090,195 1030,215 1000,255 975,300 925,345 92
 const roadSrc=[
  /* town streets */
  '330,450 360,400 420,330 470,300 530,240 610,215 640,245 660,290 730,295 800,265 850,285 865,340 870,420 870,460 860,550 800,555 720,570 640,575 560,560 520,520 500,470 440,430 420,390 420,330',
- '440,430 430,360 470,300','500,470 560,450 600,450 670,450 790,450 870,440','600,450 600,380 590,290 610,215','660,290 660,370 670,450','800,265 790,340 790,450','520,520 640,510 720,510 800,505 860,550','720,450 720,570','560,450 560,560','640,575 620,660 520,670 450,660 400,620',
+ '440,430 430,360 470,300','500,470 560,450 600,450 670,450 790,450 870,440','600,450 600,380 590,290 610,215','660,290 660,370 670,450','800,265 790,340 790,450','520,520 640,510 720,510 800,505 860,550','720,450 720,570','560,450 560,560','640,575 620,660 520,670 450,660 400,620 360,620',
  '330,450 300,470 340,540 360,580','420,390 360,400','500,470 440,560 360,580','360,580 270,580 180,575 100,600','360,580 370,660 390,740 420,770 480,790',
  '560,560 520,610 440,590 360,580',
  /* suburbs */
- '100,600 60,660 50,740 60,840 120,850 190,820 215,790 215,760','60,740 120,750 180,765 270,750 370,740','100,600 130,650 190,640 270,630 360,620','190,640 180,700 180,765','270,630 270,750','130,650 110,690 120,750',
+ '100,600 60,660 50,740 60,840 120,850 190,820 215,790 215,760','60,740 120,750 180,765 270,750 370,740 390,740','100,600 130,650 190,640 270,630 360,620','190,640 180,700 180,765','270,630 270,750','130,650 110,690 120,750',
  /* bridges and east side */
  '870,420 915,428 985,430',
  /* tarmac out to both ends of the dam road */
@@ -692,7 +692,10 @@ function waterLife(dt,now){const T=now*.001;
 /* road graph for people and cars */
 const nodes=[],key=(x,z)=>{let i=nodes.findIndex(n=>Math.hypot(n.x-x,n.z-z)<3);if(i<0){i=nodes.push({x,z,e:new Set})-1}return i};
 roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]=l[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/5);let prev=key(ax,az);
- for(let k=1;k<=n;k++){const cur=key(ax+(bx-ax)*k/n,az+(bz-az)*k/n);if(cur!=prev){nodes[prev].e.add(cur);nodes[cur].e.add(prev)}if(ri<24)nodes[prev].paved=nodes[cur].paved=true;prev=cur}}});
+ for(let k=1;k<=n;k++){const cur=key(ax+(bx-ax)*k/n,az+(bz-az)*k/n);if(cur!=prev){nodes[prev].e.add(cur);nodes[cur].e.add(prev)}if(ri<24||l===damPts)nodes[prev].paved=nodes[cur].paved=true;prev=cur}}});
+/* where tarmac stops (a cul-de-sac, or the start of a country path) it ends in a turning circle */
+nodes.forEach(n=>{if(!n.paved||[...n.e].filter(j=>nodes[j].paved).length>1)return;const y=Math.max(H(n.x,n.z),1.9);
+ cyl(3.6,3.6,.2,0xaaa597,n.x,y-.17,n.z,22);cyl(2.5,2.5,.2,0x55585c,n.x,y-.156,n.z,22)});
 const nearest=(a,b)=>{const x=X(a),z=Z(b);let m=0,md=1e9;nodes.forEach((n,i)=>{const d=Math.hypot(n.x-x,n.z-z);if(d<md){md=d;m=i}});return m};
 const inSquare=n=>n.x>X(668)&&n.x<X(795)&&n.z>Z(395)&&n.z<Z(462);
 function route(a,b,car){const from=new Map([[a,-1]]),q=[a];for(let h=0;h<q.length;h++){const c=q[h];if(c==b)break;for(const n of nodes[c].e)if(!from.has(n)&&!(car&&(inSquare(nodes[n])||!nodes[n].paved))){from.set(n,c);q.push(n)}}
@@ -798,8 +801,35 @@ const cars=[];for(let i=0;i<11;i++){const g=new THREE.Group(),van=i%4==3,paint=n
  part(blobG,blobM,0,.07,0,g).scale.set(1.7,1,3);
  for(const x of[-.68,.68])for(const z of[-.85,.85])part(wheelG,dark,x,.34,z,g);
  for(const x of[-.45,.45]){cube(.28,.18,.06,headMat,x,.68,1.32,g);cube(.28,.18,.06,tailMat,x,.68,-1.32,g)}
- scene.add(g);let n=nearest(400+rnd()*480,260+rnd()*380);while(inSquare(nodes[n])||!nodes[n].paved)n=nearest(400+rnd()*480,260+rnd()*380);for(let t=0;t<40&&cars.some(o=>Math.hypot(o.x-nodes[n].x,o.z-nodes[n].z)<9);t++){const m=nearest(100+rnd()*900,230+rnd()*620);if(nodes[m].paved&&!inSquare(nodes[m]))n=m}g.position.set(nodes[n].x,2,nodes[n].z);cars.push({at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,v:6+rnd()*3})}
+ scene.add(g);let n=nearest(400+rnd()*480,260+rnd()*380);while(inSquare(nodes[n])||!nodes[n].paved)n=nearest(400+rnd()*480,260+rnd()*380);for(let t=0;t<40&&cars.some(o=>Math.hypot(o.x-nodes[n].x,o.z-nodes[n].z)<9);t++){const m=nearest(100+rnd()*900,230+rnd()*620);if(nodes[m].paved&&!inSquare(nodes[m]))n=m}g.position.set(nodes[n].x,2,nodes[n].z);g.rotation.order='YXZ';cars.push({at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,off:.85,v:6+rnd()*3})}
 const pavedNodes=nodes.map((n,i)=>i).filter(i=>nodes[i].paved&&!inSquare(nodes[i])&&nodes[i].e.size);
+/* the dam road as a chain of graph nodes, west to east */
+const damChain=[];for(const q of damPts){const k=key(q[0],q[1]);if(damChain[damChain.length-1]!==k)damChain.push(k)}
+const damMid=damChain[damChain.length>>1];
+/* one bus: town, the viewpoint on the dam, the industrial yard, the suburbs, and round again */
+const busStops=[nearest(560,450),damMid,nearest(870,420),nearest(190,820)];
+{const g=new THREE.Group(),paint=lam(0x2f7f86),cream=lam(0xeee7d2);g.rotation.order='YXZ';
+ cube(1.55,.6,3.9,paint,0,.68,0,g);cube(1.45,.65,3.7,glassM,0,1.3,0,g);for(const z of[-1.82,-.9,0,.9,1.82])cube(1.53,.65,.12,cream,0,1.3,z,g);cube(1.58,.2,3.9,cream,0,1.72,0,g);
+ part(blobG,blobM,0,.07,0,g).scale.set(1.9,1,4.4);for(const x of[-.75,.75])for(const z of[-1.3,1.3])part(wheelG,dark,x,.34,z,g);
+ for(const x of[-.5,.5]){cube(.28,.18,.06,headMat,x,.68,1.96,g);cube(.28,.18,.06,tailMat,x,.68,-1.96,g)}
+ const at=nodes[busStops[0]];scene.add(g);g.position.set(at.x,roadY(at.x,at.z),at.z);cars.push({bus:true,leg:1,at:busStops[0],x:at.x,z:at.z,path:[],mesh:g,off:.9,v:6})}
+/* bus stop flags on the kerb */
+busStops.forEach(i=>{const n=nodes[i],o=nodes[[...n.e][0]],l=Math.hypot(o.x-n.x,o.z-n.z)||1,x=n.x-(o.z-n.z)/l*2.45,z=n.z+(o.x-n.x)/l*2.45,y=roadY(n.x,n.z),g=new THREE.Group();g.position.set(x,y,z);
+ cube(.1,2.4,.1,dark,0,1.2,0,g);cube(.55,.55,.55,lam(0xf0bb2a),0,2.55,0,g);scene.add(g)});
+/* three cyclists, keeping to the edge of the road */
+for(let i=0;i<3;i++){const g=new THREE.Group(),shirt=lam([0xd8493a,0x3f6fc4,0xe0a920][i]),rim=new THREE.TorusGeometry(.34,.06,6,14).rotateY(Math.PI/2);g.rotation.order='YXZ';
+ for(const z of[-.52,.52])part(rim,dark,0,.4,z,g);cube(.08,.08,1.05,shirt,0,.55,0,g);cube(.08,.5,.08,shirt,0,.65,-.25,g);cube(.08,.6,.08,dark,0,.7,.45,g);
+ cube(.34,.6,.28,shirt,0,1.22,-.12,g);cube(.12,.55,.14,dark,-.1,.72,-.12,g);cube(.12,.55,.14,dark,.1,.72,-.12,g);part(new THREE.SphereGeometry(.2,8,6),lam(0xc79a7b),0,1.72,-.02,g);
+ const n=i?nearest(...[[500,470],[860,550]][i-1]):damChain[2];scene.add(g);g.position.set(nodes[n].x,roadY(nodes[n].x,nodes[n].z),nodes[n].z);cars.push({bike:true,at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,off:1.35,v:3.8+i*.3})}
+/* where to next: the bus follows its stops, and many drivers and riders take the way over the dam */
+function drive(c){
+ if(c.bus){const to=busStops[c.leg],h=damChain.length>>1;
+  if(to===damMid)c.path=route(c.at,damChain[0],true).concat(damChain.slice(1,h+1));
+  else if(c.at===damMid)c.path=damChain.slice(h+1).concat(route(damChain[damChain.length-1],to,true));
+  else c.path=route(c.at,to,true);
+  if(!c.path.length)c.leg=(c.leg+1)%busStops.length;return}
+ if(rnd()<(c.bike?.6:.35)){const chain=rnd()<.5?damChain:[...damChain].reverse(),way=route(c.at,chain[0],true);if(way.length){c.path=way.concat(chain.slice(1));return}}
+ c.path=route(c.at,pick(pavedNodes),true)}
 /* a car stuck in a jam leaves and reappears on an empty stretch */
 function respawn(c){for(let t=0;t<30;t++){const i=pick(pavedNodes),n=nodes[i];
  if(cars.every(o=>o===c||Math.hypot(o.x-n.x,o.z-n.z)>8)&&folk.every(p=>Math.hypot(p.x-n.x,p.z-n.z)>6)){c.at=i;c.x=n.x;c.z=n.z;c.path=[];c.wait=0;c.mesh.position.set(n.x,roadY(n.x,n.z),n.z);return}}}
@@ -925,10 +955,11 @@ function step(dt,now,quiet){
   meetings(dt);
   for(const p of folk){plan(p,clock);const q=p.mesh.position,r=p.mesh.rotation.y,danger=cars.some(c=>{const dx=c.mesh.position.x-q.x,dz=c.mesh.position.z-q.z;return Math.hypot(dx,dz)<(c.moving?2.6:1.9)&&dx*Math.sin(r)+dz*Math.cos(r)>0});const moving=!p.chat&&!danger&&p.path.length>0;move(p,moving?dt*3.2:0);animate(p,dt,moving);}
   openDoors();
-  cars.forEach((c,i)=>{if(!c.path.length)c.path=route(c.at,pick(pavedNodes),true);
+  cars.forEach((c,i)=>{if(c.dwell>0){c.dwell-=dt;c.moving=false;return}
+   if(!c.path.length)drive(c);
    /* look where the car is about to be, and only move if that space is clear */
    const n=c.path.length?nodes[c.path[0]]:c,hx=n.x-c.x,hz=n.z-c.z,hl=Math.hypot(hx,hz),m=c.mesh;
-   const dir=hl>.05?Math.atan2(hx,hz):m.rotation.y,fx=Math.sin(dir),fz=Math.cos(dir),px=c.x-fz*-.85,pz=c.z-fx*.85;
+   const dir=hl>.05?Math.atan2(hx,hz):m.rotation.y,fx=Math.sin(dir),fz=Math.cos(dir),px=c.x+fz*c.off,pz=c.z-fx*c.off;
    const ahead=(x,z,len,half)=>{const dx=x-px,dz=z-pz,f=dx*fx+dz*fz;return f>0&&f<len&&Math.abs(dx*fz-dz*fx)<half};
    const resident=folk.some(p=>p.mesh.visible&&ahead(p.mesh.position.x,p.mesh.position.z,4.2,1.35)),person=resident||(mode=='walk'&&ahead(me.x,me.z,4.6,1.4));
    const car=cars.some((o,j)=>{if(o===c)return false;const q=o.mesh.position,same=Math.cos(o.mesh.rotation.y-dir);
@@ -937,10 +968,12 @@ function step(dt,now,quiet){
    const solidAhead=cars.some(o=>{if(o===c)return false;const q=o.mesh.position,dx=q.x-px,dz=q.z-pz,now2=Math.hypot(dx,dz);return now2<2.6&&Math.hypot(dx-fx*dt*c.v,dz-fz*dt*c.v)<Math.min(now2,1.5)});
    c.moving=!person&&!car&&!solidAhead;c.wait=resident||car||solidAhead||c.stuck?(c.wait||0)+dt:0;const old={x:c.x,z:c.z,at:c.at,path:c.path.slice(),ry:m.rotation.y,p:m.position.clone()};move(c,c.moving?dt*c.v:0);
    if(c.wait>7)respawn(c);
-   const r=m.rotation.y;m.position.x+=Math.cos(r)*.85;m.position.z-=Math.sin(r)*.85;
+   const r=m.rotation.y;m.position.x+=Math.cos(r)*c.off;m.position.z-=Math.sin(r)*c.off;
+   {const sx=Math.sin(r)*1.2,sz=Math.cos(r)*1.2;m.rotation.x=-Math.atan2(roadY(c.x+sx,c.z+sz)-roadY(c.x-sx,c.z-sz),2.4)}
    /* checked after the move, because turning swings the car sideways */
    const closer=(q,near)=>{const d=Math.hypot(q.x-m.position.x,q.z-m.position.z);return d<near&&d<Math.hypot(q.x-old.p.x,q.z-old.p.z)};
-   c.stuck=c.moving&&(cars.some(o=>o!==c&&closer(o.mesh.position,1.4))||folk.some(p=>p.mesh.visible&&closer(p.mesh.position,1.3)));if(c.stuck){c.moving=false;c.x=old.x;c.z=old.z;c.at=old.at;c.path=old.path;m.rotation.y=old.ry;m.position.copy(old.p);c.wait+=dt}})
+   c.stuck=c.moving&&(cars.some(o=>o!==c&&closer(o.mesh.position,1.4))||folk.some(p=>p.mesh.visible&&closer(p.mesh.position,1.3)));if(c.bus&&c.moving&&!c.path.length&&c.at===busStops[c.leg]){c.dwell=3.5;c.leg=(c.leg+1)%busStops.length}
+   if(c.stuck){c.moving=false;c.x=old.x;c.z=old.z;c.at=old.at;c.path=old.path;m.rotation.y=old.ry;m.position.copy(old.p);c.wait+=dt}})
   machines(now);const head=(now*.012)%(total+60);train.forEach((m,i)=>{const q=onRail(head-i*5.8);m.visible=!!q;if(q){m.position.set(q[0],roadY(q[0],q[1])+1.4,q[1]);m.rotation.y=q[2]}});
   cascade(now);
  }
