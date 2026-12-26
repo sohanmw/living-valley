@@ -59,7 +59,7 @@ const X=p=>(p-724)/4, Z=p=>(p-543)/4;
 const pts=s=>s.split(' ').map(q=>{const[a,b]=q.split(',').map(Number);return[X(a),Z(b)]});
 
 const river=pts('1180,150 1175,185 1090,195 1030,215 1000,255 975,300 925,345 925,400 950,445 965,500 930,540 895,575 850,610 790,650 720,690 650,700 560,705 480,720 450,760 420,810 370,850 340,900 355,970 310,1030 250,1100');
-const PAVED=26;
+const PAVED=28;
 const roadSrc=[
  /* town streets */
  '330,450 360,400 420,330 470,300 530,240 610,215 640,245 660,290 730,295 800,265 850,285 865,340 870,420 870,460 860,550 800,555 720,570 640,575 560,560 520,520 500,470 440,430 420,390 420,330',
@@ -72,11 +72,13 @@ const roadSrc=[
  '870,420 915,428 985,430',
  /* tarmac out to both ends of the dam road */
  '800,265 850,235 910,225 985,242 1060,262 1110,300','860,550 915,562 965,590 990,610','985,430 1000,500 990,610',
+ /* link roads from the two highway exits */
+ '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103','990,610 1060,660 1140,720 1200,800 1250,900 1264,991 1264,1103',
  '990,610 1200,630','390,740 420,770 480,790',
  '1000,500 1100,500 1180,540 1200,630','990,430 1100,400 1180,430 1180,540',
  /* country tracks */
- '480,790 570,790 650,745 690,750 760,720 850,690 920,650 965,590','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010 360,1030 300,1060','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000 1250,1060','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','690,750 800,740 870,735 920,650','1310,830 1400,800 1400,650 1350,590',
- '480,790 440,830 390,870 300,900 200,960 130,1000 100,1050',
+ '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1220,700 1200,760','1200,630 1110,700 1100,735 1030,750 920,650','690,750 800,740 870,735 920,650','1310,830 1400,800 1400,650 1350,590',
+ '480,790 440,830 390,870 300,900 200,960 130,1000',
  '960,180 900,110 820,70 700,60 640,90 610,140 570,190 530,240','570,190 480,200 400,190 330,160 270,150 215,140','640,90 720,130 770,140 850,150 910,225',
  '330,450 250,400 200,330 140,270 60,275 50,330 90,360 40,460 40,520 100,600','250,400 235,470 200,512 180,515',
  '1274,225 1310,215 1400,225'
@@ -153,9 +155,35 @@ function buildGrade(){const g=new Map();roadSrc.forEach((l,ri)=>{if(ri<PAVED||l=
 function H1(x,z){const h=H0(x,z);if(!grade)grade=buildGrade();const c=grade.get(Math.floor(x/8)*999+Math.floor(z/8));if(!c||h<1.85)return h;
  let d=5,y=h;for(const[ax,az,bx,bz,ya,yb]of c){const dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)),q=Math.hypot(x-ax-t*dx,z-az-t*dz);if(q<d){d=q;y=ya+(yb-ya)*t}}
  return Math.max(1.86,h+(y-h)*clamp((5-d)/2.6))}
-function H(x,z){const h=H1(x,z),r=damNear(x,z);if(!r||lake(x,z))return h;
+function HD(x,z){const h=H1(x,z),r=damNear(x,z);if(!r||lake(x,z))return h;
  if(r.deck)return Math.min(h,9.2+Math.max(0,r.d-3.6)*1.6);
  const m=Math.max(0,r.d-3.4)*1.3;return Math.min(Math.max(h,r.y-.12-m),r.y-.12+m)}
+/* ---------- the highway: tunnel to tunnel, with two diamond exits ---------- */
+const HZ=126,EXITS=[0,135],RIVX=-103,PORTAL=221;
+const hwLine=(()=>{const c=spline([[-262,126],[-222,126],[-170,126],[-120,125],[-60,127.5],[0,126],[65,124.5],[135,126],[185,126.5],[222,126],[262,126]],24),out=[];
+ const rise=(x,at,full,run)=>{const t=clamp((full+run-Math.abs(x-at))/run);return t*t*(3-2*t)};
+ for(let x=-PORTAL-2,i=0;x<=PORTAL+2;x+=2){while(c[i+1][0]<x)i++;const[a,b]=[c[i],c[i+1]],z=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]||1);
+  out.push({x,z,y:2+Math.max(3.4*rise(x,EXITS[0],16,30),3.4*rise(x,EXITS[1],16,30),2.6*rise(x,RIVX,17,22))})}return out})();
+const hwAt=x=>hwLine[Math.max(0,Math.min(hwLine.length-1,Math.round((x-hwLine[0].x)/2)))];
+/* four one-way slip roads at each exit; d is +1 for eastbound (north side), -1 for westbound */
+const SLIPS=[];for(const xi of EXITS)for(const d of[1,-1])for(const kind of['off','on']){
+ const s=(kind=='off'?-1:1)*d,q=[[50,3.5],[37,6.6],[23,11.4],[9,13.8],[0,14]].map(([a,b])=>{const x=xi+s*a;return[x,hwAt(x).z-d*b]});
+ if(kind=='on')q.reverse();
+ SLIPS.push({xi,d,kind,l:spline(q,6)})}
+let hwGrid=null;
+function buildHw(){const g=new Map(),add=(a,b,half)=>{const seg=[a,b,half],r=half+9;for(let cx=Math.floor((Math.min(a.x,b.x)-r)/12);cx<=Math.floor((Math.max(a.x,b.x)+r)/12);cx++)for(let cz=Math.floor((Math.min(a.z,b.z)-r)/12);cz<=Math.floor((Math.max(a.z,b.z)+r)/12);cz++){const k=cx*999+cz;if(!g.has(k))g.set(k,[]);g.get(k).push(seg)}};
+ hwLine.forEach((b,i)=>{b.br=EXITS.some(e=>Math.abs(b.x-e)<7)||[-5,0,5].some(k=>HD(b.x,b.z+k)<1.55);if(i)add(hwLine[i-1],b,6.4)});
+ /* a bridge span stays open: the ground under it is left alone */
+ for(const k of g.values())for(let i=k.length-1;i>=0;i--)if(k[i][0].br||k[i][1].br)k.splice(i,1);
+ for(const sl of SLIPS)for(let i=1;i<sl.l.length;i++)add({x:sl.l[i-1][0],z:sl.l[i-1][1],y:2},{x:sl.l[i][0],z:sl.l[i][1],y:2},2.8);
+ for(const l of[roadSrc[PAVED-2],roadSrc[PAVED-1]])for(let i=1;i<l.length;i++)add({x:l[i-1][0],z:l[i-1][1],y:2},{x:l[i][0],z:l[i][1],y:2},3.4);
+ return g}
+/* is this spot taken by the highway or a slip road */
+const hwClear=(x,z,m)=>{if(z<HZ-30-m||z>HZ+30+m)return false;const a=hwAt(x);if(Math.abs(x)<PORTAL&&Math.abs(z-a.z)<6+m)return true;return SLIPS.some(sl=>Math.abs(x-sl.xi)<55+m&&segDist(x,z,sl.l)<2+m)};
+function H(x,z){const h=HD(x,z);if(!hwGrid)hwGrid=buildHw();const c=hwGrid.get(Math.floor(x/12)*999+Math.floor(z/12));if(!c)return h;
+ let best=9,y=0,over=0;const open_=EXITS.some(e=>Math.abs(x-e)<6.6);
+ for(const[a,b,half]of c){if(open_&&half>6)continue;const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)),e=Math.hypot(x-a.x-t*dx,z-a.z-t*dz)-half;if(e<best){best=e;y=a.y+(b.y-a.y)*t;over=half}}
+ if(best>=9)return h;const m=Math.max(0,best)*1.1;return Math.min(Math.max(h,y-.15-m),y-.15+m)}
 function H0(x,z){
  let h=land(x,z);
  for(const[px,pz,r,y]of pads){const d=Math.hypot(x-px,z-pz);if(d<r*1.8){const k=clamp((r*1.8-d)/(r*.8));h+=(y-h)*k}}
@@ -238,7 +266,7 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
 roadSrc.forEach((l,i)=>{if(i>=PAVED&&l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
-const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+.6;
+const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+.6||hwClear(x,z,d);
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
 const boxes=[],props=[],doors=[],signs=[];
@@ -264,6 +292,7 @@ function ground(b,m=0){const c=Math.cos(b.ry),s=Math.sin(b.ry),u=b.w/2+m,v=b.d/2
 function fault(b,{street=3,track=1.3,slope=1.2,gap=.4}={}){let lo=1e9,hi=-1e9;
  for(const[x,z]of ground(b)){const h=H(x,z);lo=Math.min(lo,h);hi=Math.max(hi,h);
   if(roadSrc.some((l,i)=>segDist(x,z,l)<(i<PAVED?street:track)))return'road';if(segDist(x,z,rail)<2.6)return'rail';if(lake(x,z))return'water'}
+ if(ground(b).some(([x,z])=>hwClear(x,z,1.6)))return'road';
  if(lo<1.55)return'water';if(hi-lo>slope)return'slope';
  if(boxes.some(o=>o!==b&&Math.hypot(o.x-b.x,o.z-b.z)<(o.w+o.d+b.w+b.d)/2+gap&&overlap(b,o,gap)))return'overlap';return''}
 function place(x,z,w,d,ry=0,opts,reach=36){for(let r=0;r<=reach;r+=1.5)for(let i=0,n=r?Math.ceil(r*2):1;i<n;i++){const b={x:x+Math.cos(i/n*6.283)*r,z:z+Math.sin(i/n*6.283)*r,w,d,ry};if(!fault(b,opts))return b}return null}
@@ -318,7 +347,7 @@ function shop(x,z,w,d,h,ry){const y=H(x,z),a=pick([0xc8453a,0x2f7d74,0xe0a33a,0x
  [[-9,-3,11],[0,-8,13],[8,-2,7],[3,7,5]].forEach(([a,b,h])=>(props.push({x:x+a,z:z+b,w:4,d:4,ry:0}),cyl(2.2,2.6,h,0xa59b86,x+a,H(x+a,z+b)-.8,z+b,8)));taken.push([x,z,13]);
 }
 { /* watchtowers */
- '422,95 560,185 293,330 795,50 1240,230 1345,590 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').forEach(s=>{const[a,b]=s.split(',').map(Number),at=place(X(a),Z(b),4.6,4.6,0,{slope:2.4},14)||{x:X(a),z:Z(b)},x=at.x,z=at.z,y=H(x,z)-.5;claim(x,z,4.6,4.6,0,'tower');
+ '422,95 560,185 293,330 795,50 1240,230 1345,590 490,800 260,905 737,920 1132,780 1143,1010'.split(' ').forEach(s=>{const[a,b]=s.split(',').map(Number),at=place(X(a),Z(b),4.6,4.6,0,{slope:2.4},32)||{x:X(a),z:Z(b)},x=at.x,z=at.z,y=H(x,z)-.5;claim(x,z,4.6,4.6,0,'tower');
   for(const[i,j]of[[-1,-1],[1,-1],[-1,1],[1,1]])box(.35,8,.35,0x5a4a3a,x+i,y,z+j);box(3.6,2,3.6,0x77736a,x,y+8,z);hip(4.6,4.6,1.6,0x38424c,x,y+10,z);taken.push([x,z,3])});
 }
 { /* industry */
@@ -524,7 +553,7 @@ for(let i=0;i<2600;i++){const x=(rnd()-.5)*370,z=(rnd()-.5)*280,h=H(x,z),s=Math.
  const spots=[],forest=[[0,0,500,240],[240,0,560,200],[0,240,110,560],[900,0,1070,250],[1260,150,1448,420],[0,880,330,1086],[380,950,1060,1086],[1150,900,1448,1086],[1380,560,1448,900]];
  for(let i=0;i<9000&&spots.length<2600;i++){let a,b;if(i%3){const f=pick(forest);a=f[0]+rnd()*(f[2]-f[0]);b=f[1]+rnd()*(f[3]-f[1])}else{a=rnd()*1448;b=rnd()*1086}
   const x=X(a),z=Z(b),h=H(x,z);
-  if(h<1||h>24||lake(x,z)||segDist(x,z,bank)<1.5||nearRoad(x,z,3.6)||!free(x,z,1.3))continue;
+  if(h<1||h>24||hwClear(x,z,3)||lake(x,z)||segDist(x,z,bank)<1.5||nearRoad(x,z,3.6)||!free(x,z,1.3))continue;
   if((a>385&&a<895&&b>240&&b<665)||(a>970&&a<1420&&b>290&&b<645)||(a<390&&a>40&&b>575&&b<870)||(a>590&&a<975&&b>740&&b<945)||(a>650&&a<960&&b>60&&b<200))continue;
   spots.push([x,h,z,.7+rnd()*.7])}
  const m=new THREE.Matrix4(),c=new THREE.Color();
@@ -586,7 +615,7 @@ land_(new THREE.PlaneGeometry(90,175,72,140).rotateX(-Math.PI/2).translate(-144,
 {land_(new THREE.PlaneGeometry(900,770,180,154).rotateX(-Math.PI/2),(x,z)=>Math.max(Math.min(190-Math.abs(x),145-Math.abs(z)),Math.min(x+189,-99-x,z-145,320-z)));
  /* forest on the surrounding hills */
  const c=new THREE.Color();
- const spots=[];for(let i=0;i<9000&&spots.length<3200;i++){const x=(rnd()-.5)*640,z=(rnd()-.5)*520;if(Math.abs(x)<191&&Math.abs(z)<146)continue;const h=H(x,z);if(h<1.6||h>25||segDist(x,z,rail)<5||segDist(x,z,river)<14||lake(x,z))continue;spots.push([x,h,z,.9+rnd()])}
+ const spots=[];for(let i=0;i<9000&&spots.length<3200;i++){const x=(rnd()-.5)*640,z=(rnd()-.5)*520;if(Math.abs(x)<191&&Math.abs(z)<146)continue;const h=H(x,z);if(h<1.6||h>25||hwClear(x,z,4)||segDist(x,z,rail)<5||segDist(x,z,river)<14||lake(x,z))continue;spots.push([x,h,z,.9+rnd()])}
  /* the closest slopes get the same boughs as the valley's pines */
  /* one kind of pine everywhere; the outer ones just have fewer boughs */
  const tones=spots.map(()=>pick([0x4a6e4c,0x557a50,0x3d6048,0x627f4a]));
@@ -875,6 +904,27 @@ roadSrc.forEach((l,ri)=>{for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]
    const ry=Math.atan2(sg.ux,sg.uz);for(let k=-1.35;k<1.4;k+=.675)box(.36,.02,1.3,0xeeebe0,c.x+sg.nx*k,c.y+TOP+.077,c.z+sg.nz*k,ry,B)}}
  const m=new THREE.Mesh(mergeGeometries(B),solidMesh.material);m.receiveShadow=true;scene.add(m);
 }
+{ const B=[],ribbonQ=(v,P,off,half,lift)=>{for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=p=>p.n,e=(p,u)=>[p.x+p.n[0]*(off+u),p.y+lift,p.z+p.n[1]*(off+u)];v.push(...e(a,-half),...e(a,half),...e(b,-half),...e(a,half),...e(b,half),...e(b,-half))}};
+ const normals=P=>P.forEach((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;p.n=[-(b.z-a.z)/l,(b.x-a.x)/l]});
+ const emit=(v,c)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0,0,B)};
+ const base=[],tar=[],line=[],sb=[],st=[];
+ normals(hwLine);ribbonQ(base,hwLine,0,5.4,.04);for(const k of[-1,1]){ribbonQ(tar,hwLine,k*2.5,2.1,.09);for(const e of[.62,4.38])ribbonQ(line,hwLine,k*e,.07,.105)}
+ for(const sl of SLIPS){const P=sl.l.map(([x,z])=>({x,z,y:2}));normals(P);ribbonQ(sb,P,0,1.9,.02);ribbonQ(st,P,0,1.35,.065);for(const e of[-1.2,1.2])ribbonQ(st.line||(st.line=[]),P,e,.06,.08)}
+ emit(base,0x9d9a90);emit(sb,0xaaa597);emit(st,0x4f5257);emit(st.line,0xd8d4c6);emit(tar,0x3d4044);emit(line,0xe4e0d0);
+ hwLine.forEach((b,i)=>{if(!i)return;const a=hwLine[i-1],x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=(a.y+b.y)/2,L=Math.hypot(b.x-a.x,b.z-a.z)+.1,ry=Math.atan2(b.x-a.x,b.z-a.z),br=a.br||b.br;
+  /* central barrier, lane dashes, and rails wherever the road is up in the air */
+  box(.3,.75,L,0xc9c6bc,x,y+.06,z,ry,B);
+  if(i%3==0)for(const k of[-2.5,2.5])box(.14,.02,3,0xeeeae0,x,y+.1,z+k,ry,B);
+  if(br){box(11,.6,L,0x8f8b80,x,y-.58,z,ry,B)}
+  if(br||y>2.5)for(const k of[-5.35,5.35]){box(.3,.55,L,0xc9c3b4,x,y,z+k,ry,B);box(.1,.08,L,0x6d757c,x,y+.9,z+k,ry,B);if(i%2)box(.08,.4,.08,0x6d757c,x,y+.55,z+k,ry,B)}
+  if(br&&i%5==0&&!EXITS.some(e=>Math.abs(x-e)<9))for(const k of[-3.4,3.4])box(1,y+1.6,1,0x9a958a,x,-2.2,z+k,ry,B)});
+ for(const xi of EXITS)for(const k of[-7,7]){const a=hwAt(xi+k);box(1.1,a.y-1.8,11,0xa9a498,xi+k,1.3,a.z,0,B)}
+ /* tunnel mouths */
+ for(const k of[-1,1]){const x=k*(PORTAL-1),z=hwAt(x).z;
+  for(const o of[-7,0,7])box(2.4,8,o?3:1,0xb4afa2,x,1.4,z+o,0,B);box(2.4,3.2,17,0xb4afa2,x,7,z,0,B);box(2.8,.5,18,0x8f8b80,x,10.2,z,0,B);
+  box(.4,5.4,11.2,0x0d0f11,x+k*1.1,1.9,z,0,B);
+  for(const o of[-11.5,11.5]){box(2,6.5,6,0x9d998e,x+k*.4,1.2,z+o,0,B)}}
+ const m=new THREE.Mesh(mergeGeometries(B),solidMesh.material);m.castShadow=m.receiveShadow=true;scene.add(m)}
 const nearest=(a,b)=>{const x=X(a),z=Z(b);let m=0,md=1e9;nodes.forEach((n,i)=>{const d=Math.hypot(n.x-x,n.z-z);if(d<md){md=d;m=i}});return m};
 const inSquare=n=>n.x>X(668)&&n.x<X(795)&&n.z>Z(395)&&n.z<Z(462);
 function route(a,b,car){const from=new Map([[a,-1]]),q=[a];for(let h=0;h<q.length;h++){const c=q[h];if(c==b)break;for(const n of nodes[c].e)if(!from.has(n)&&!(car&&(inSquare(nodes[n])||!nodes[n].paved))){from.set(n,c);q.push(n)}}
@@ -972,7 +1022,7 @@ const cars=[];for(let i=0;i<11;i++){const g=new THREE.Group(),van=i%4==3,paint=n
  for(const x of[-.68,.68])for(const z of[-.85,.85])part(wheelG,dark,x,.34,z,g);
  for(const x of[-.45,.45]){cube(.28,.18,.06,headMat,x,.68,1.32,g);cube(.28,.18,.06,tailMat,x,.68,-1.32,g)}
  scene.add(g);let n=nearest(400+rnd()*480,260+rnd()*380);while(inSquare(nodes[n])||!nodes[n].paved)n=nearest(400+rnd()*480,260+rnd()*380);for(let t=0;t<40&&cars.some(o=>Math.hypot(o.x-nodes[n].x,o.z-nodes[n].z)<9);t++){const m=nearest(100+rnd()*900,230+rnd()*620);if(nodes[m].paved&&!inSquare(nodes[m]))n=m}g.position.set(nodes[n].x,2,nodes[n].z);g.rotation.order='YXZ';cars.push({at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,off:.85,v:6+rnd()*3})}
-const pavedNodes=nodes.map((n,i)=>i).filter(i=>nodes[i].paved&&!inSquare(nodes[i])&&nodes[i].e.size);
+const pavedNodes=nodes.map((n,i)=>i).filter(i=>nodes[i].paved&&nodes[i].z<95&&!inSquare(nodes[i])&&nodes[i].e.size);
 /* the dam road as a chain of graph nodes, west to east */
 const damChain=[];for(const q of damPts){const k=key(q[0],q[1]);if(damChain[damChain.length-1]!==k)damChain.push(k)}
 const damMid=damChain[damChain.length>>1];
@@ -991,8 +1041,48 @@ for(let i=0;i<3;i++){const g=new THREE.Group(),shirt=lam([0xd8493a,0x3f6fc4,0xe0
  for(const z of[-.52,.52])part(rim,dark,0,.4,z,g);cube(.08,.08,1.05,shirt,0,.55,0,g);cube(.08,.5,.08,shirt,0,.65,-.25,g);cube(.08,.6,.08,dark,0,.7,.45,g);
  cube(.34,.6,.28,shirt,0,1.22,-.12,g);cube(.12,.55,.14,dark,-.1,.72,-.12,g);cube(.12,.55,.14,dark,.1,.72,-.12,g);part(new THREE.SphereGeometry(.2,8,6),lam(0xc79a7b),0,1.72,-.02,g);
  const n=i?nearest(...[[500,470],[860,550]][i-1]):damChain[2];scene.add(g);g.position.set(nodes[n].x,roadY(nodes[n].x,nodes[n].z),nodes[n].z);cars.push({bike:true,at:n,x:nodes[n].x,z:nodes[n].z,path:[],mesh:g,off:1.35,v:3.8+i*.3})}
+/* ---------- highway traffic: in at one tunnel, out at the other, some calling in on the way ---------- */
+const lanePath=(d,lane)=>{const out=hwLine.map(p=>({x:p.x,y:p.y,z:p.z-d*lane}));return d>0?out:out.reverse()};
+function tripFor(d,lane,kind,xi){const main=lanePath(d,lane);if(kind=='through')return main;
+ const sl=SLIPS.find(q=>q.xi==xi&&q.d==d&&q.kind==kind),pts_=sl.l.map(([x,z])=>({x,z,y:2}));
+ return kind=='off'?main.filter(p=>(p.x-pts_[0].x)*d<0).concat(pts_):pts_.concat(main.filter(p=>(p.x-pts_[pts_.length-1].x)*d>1))}
+const junction=(xi,d)=>{const p=SLIPS.find(q=>q.xi==xi&&q.d==d&&q.kind=='on').l[0];let m=0,md=1e9;nodes.forEach((n,i)=>{const e=Math.hypot(n.x-p[0],n.z-p[1]);if(e<md){md=e;m=i}});return m};
+const townStops=[[560,450],[870,420],[660,500],[450,560],[800,560]].map(q=>nearest(...q)),yardStops=[[990,610],[985,430],[1100,500]].map(q=>nearest(...q));
+function rig(type,hue){const g=new THREE.Group(),paint=lam(hue);g.rotation.order='YXZ';
+ const wheels=(w,zs)=>{for(const x of[-w,w])for(const z of zs)part(wheelG,dark,x,.34,z,g)},lamps=(front,back)=>{for(const x of[-.48,.48]){cube(.28,.18,.06,headMat,x,.68,front,g);cube(.28,.18,.06,tailMat,x,.68,back,g)}};
+ if(type=='truck'){cube(1.5,1.15,1.3,paint,0,1.05,1.75,g);cube(1.35,.45,.1,glassM,0,1.4,2.42,g);cube(1.55,1.55,3.5,lam([0xe9e6dc,0x8fa3ad,0xb4513a,0x3f6296][Math.random()*4|0]),0,1.5,-.8,g);cube(1.3,.25,5,dark,0,.55,0,g);wheels(.75,[1.8,-.9,-1.8]);lamps(2.44,-2.56)}
+ else if(type=='coach'){cube(1.55,.6,4.4,paint,0,.68,0,g);cube(1.45,.7,4.2,glassM,0,1.33,0,g);for(const z of[-2.07,-1,0,1,2.07])cube(1.53,.7,.12,paint,0,1.33,z,g);cube(1.58,.22,4.4,paint,0,1.78,0,g);wheels(.75,[-1.5,1.5]);lamps(2.21,-2.21)}
+ else{cube(1.35,.55,2.6,paint,0,.62,0,g);cube(1.18,.5,1.35,glassM,0,1.13,-.15,g);cube(1.2,.09,1.05,paint,0,1.42,-.2,g);wheels(.68,[-.85,.85]);lamps(1.32,-1.32)}
+ part(blobG,blobM,0,.07,0,g).scale.set(1.8,1,type=='car'?3:5);scene.add(g);return g}
+let inTown=0;
+function newTrip(c,start=0){const d=Math.random()<.5?1:-1;c.d=d;c.lane=c.type=='car'&&Math.random()<.5?1.5:3.5;
+ const calls=c.type!='coach'&&inTown<5&&Math.random()<.45;c.xi=calls?EXITS[c.type=='truck'?1:0]:null;if(calls){c.lane=3.5;inTown++}
+ c.trip=tripFor(d,c.lane,calls?'off':'through',c.xi);c.i=0;c.u=0;c.visit=calls?{stops:null}:null;
+ for(let k=0;k<start&&c.i<c.trip.length-2;k++)c.i++;const q=c.trip[c.i];c.x=q.x;c.z=q.z;c.mesh.position.set(q.x,q.y,q.z)}
+const TYPES=['car','car','truck','car','coach','car','truck','car','car','truck','car','car','coach','car','truck','car'];
+TYPES.forEach((type,i)=>{const hue=type=='truck'?[0xd8493a,0x2d5a8a,0x3c7a52][i%3]:type=='coach'?[0x7a4a9a,0xd97a2b][i%2]:[0xe0e0e0,0xb23a32,0x3a5f9a,0x2c2f33,0xc9a13a,0x2f7d5a][i%6];
+ const c={type,mesh:rig(type,hue),path:[],off:0,at:0,x:0,z:0,hw:true,len:type=='car'?2.6:type=='coach'?4.4:5,v:(type=='car'?13:type=='coach'?11:9.5)+Math.random()*1.5};cars.push(c);
+ newTrip(c,Math.random()*(hwLine.length-30)|0)});
+function hwStep(c,dt){const P=c.trip,m=c.mesh,a=P[c.i],b=P[c.i+1];
+ if(!b){if(c.visit){/* off the slip road: join the town traffic */
+   const j=junction(c.xi,c.d),n=nodes[j];if(cars.some(o=>o!==c&&!o.trip&&Math.hypot(o.mesh.position.x-n.x,o.mesh.position.z-n.z)<4))return;
+   const pool=c.type=='truck'?yardStops:townStops;c.visit={stops:[pool[Math.random()*pool.length|0]],home:j,d:c.d};c.trip=null;c.at=j;c.x=n.x;c.z=n.z;c.path=[];c.off=.85;c.wait=0;c.pace=c.v;c.v=c.type=='truck'?5.5:6.5;m.visible=true;return}
+  if(c.leaving){inTown--;c.leaving=false;c.v=c.pace}newTrip(c);return}
+ const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1,fx=dx/L,fz=dz/L,p=m.position;
+ /* hold back behind whatever is ahead in the same lane */
+ let v=c.v;for(const o of cars){if(o===c||!o.trip)continue;const q=o.mesh.position,f=(q.x-p.x)*fx+(q.z-p.z)*fz;if(f<=0||f>12||Math.abs((q.x-p.x)*fz-(q.z-p.z)*fx)>1.2||Math.abs(q.y-p.y)>1.5)continue;
+  const gap=f-(c.len+o.len)/2;v=Math.min(v,Math.max(0,(gap-1)*2.2))}
+ c.wait=v<.3?(c.wait||0)+dt:0;if(c.wait>5)v=c.v*.4;
+ c.u+=v*dt/L;while(c.u>=1&&c.i<P.length-2){const o=Math.hypot(P[c.i+1].x-P[c.i].x,P[c.i+1].z-P[c.i].z);c.i++;const n=Math.hypot(P[c.i+1].x-P[c.i].x,P[c.i+1].z-P[c.i].z)||1;c.u=(c.u-1)*o/n}
+ if(c.u>=1){c.i=P.length-1;const e=P[c.i];c.x=e.x;c.z=e.z;p.set(e.x,e.y+.02,e.z);return}
+ const s=P[c.i],e=P[c.i+1];c.x=s.x+(e.x-s.x)*c.u;c.z=s.z+(e.z-s.z)*c.u;c.moving=v>.3;
+ p.set(c.x,s.y+(e.y-s.y)*c.u+.02,c.z);m.rotation.y=Math.atan2(e.x-s.x,e.z-s.z);m.rotation.x=-Math.atan2(e.y-s.y,Math.hypot(e.x-s.x,e.z-s.z));m.visible=Math.abs(c.x)<PORTAL}
 /* where to next: the bus follows its stops, and many drivers and riders take the way over the dam */
 function drive(c){
+ if(c.visit){const v=c.visit;
+  if(v.stops.length){const w=route(c.at,v.stops[0],true);if(w.length>1){c.path=w;v.stops.shift()}else v.stops.shift();return}
+  if(c.at===v.home){c.trip=tripFor(v.d,3.5,'on',c.xi);c.i=0;c.u=0;c.off=0;c.visit=null;c.leaving=true;c.path=[];return}
+  const w=route(c.at,v.home,true);if(w.length)c.path=w;else{c.visit=null;c.hw=true;inTown--;c.v=c.pace;newTrip(c)}return}
  if(c.bus){const to=busStops[c.leg],h=damChain.length>>1;
   if(to===damMid)c.path=route(c.at,damChain[0],true).concat(damChain.slice(1,h+1));
   else if(c.at===damMid)c.path=damChain.slice(h+1).concat(route(damChain[damChain.length-1],to,true));
@@ -1018,7 +1108,7 @@ const lens=rail.slice(1).map((p,i)=>Math.hypot(p[0]-rail[i][0],p[1]-rail[i][1]))
 const onRail=s=>{for(let i=0;i<lens.length;i++){if(s<=lens[i]){const t=s/lens[i],a=rail[i],b=rail[i+1];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,Math.atan2(b[0]-a[0],b[1]-a[1])]}s-=lens[i]}return null};
 
 /* places you can tap */
-const marks=[['Town Hall',730,380,18,'The green dome marks the heart of the valley. The council still argues here about the fountain.'],
+const marks=[['The highway',724,1047,12,'The road in and out of the valley. It runs from one tunnel to the other, with one exit for the town and one for the factory.'],['Town Hall',730,380,18,'The green dome marks the heart of the valley. The council still argues here about the fountain.'],
 ['Monastery',180,440,20,'Built on the crag three centuries ago. Its bell tower can be heard across the town.'],
 ['Radio station',206,95,30,'Valley FM broadcasts from here. On clear nights the signal reaches far past the mountains.'],
 ['Valley Dam',1170,115,16,'It holds the reservoir and powers every lamp in town.'],
@@ -1148,24 +1238,25 @@ function step(dt,now,quiet){
   meetings(dt);
   for(const p of folk){plan(p,clock);const q=p.mesh.position,r=p.mesh.rotation.y,danger=cars.some(c=>{const dx=c.mesh.position.x-q.x,dz=c.mesh.position.z-q.z;return Math.hypot(dx,dz)<(c.moving?2.6:1.9)&&dx*Math.sin(r)+dz*Math.cos(r)>0});const moving=!p.chat&&!danger&&p.path.length>0;move(p,moving?dt*3.2:0);animate(p,dt,moving);}
   openDoors();
-  cars.forEach((c,i)=>{if(c.dwell>0){c.dwell-=dt;c.moving=false;return}
+  cars.forEach((c,i)=>{if(c.trip){hwStep(c,dt);return}if(c.dwell>0){c.dwell-=dt;c.moving=false;return}
    if(!c.path.length)drive(c);
+   if(c.trip)return;
    /* look where the car is about to be, and only move if that space is clear */
    const n=c.path.length?nodes[c.path[0]]:c,hx=n.x-c.x,hz=n.z-c.z,hl=Math.hypot(hx,hz),m=c.mesh;
    const dir=hl>.05?Math.atan2(hx,hz):m.rotation.y,fx=Math.sin(dir),fz=Math.cos(dir),px=c.x+fz*c.off,pz=c.z-fx*c.off;
    const ahead=(x,z,len,half)=>{const dx=x-px,dz=z-pz,f=dx*fx+dz*fz;return f>0&&f<len&&Math.abs(dx*fz-dz*fx)<half};
    const resident=folk.some(p=>p.mesh.visible&&ahead(p.mesh.position.x,p.mesh.position.z,4.2,1.35)),person=resident||(mode=='walk'&&ahead(me.x,me.z,4.6,1.4));
-   const car=cars.some((o,j)=>{if(o===c)return false;const q=o.mesh.position,same=Math.cos(o.mesh.rotation.y-dir);
+   const car=cars.some((o,j)=>{if(o===c)return false;const q=o.mesh.position,same=Math.cos(o.mesh.rotation.y-dir);if(Math.abs(q.y-m.position.y)>1.5)return false;
      if(same>.3)return ahead(q.x,q.z,3.8,1.3);if(same<-.6)return false;return j<i?ahead(q.x,q.z,4,2.2):ahead(q.x,q.z,2.6,1.2)});
    /* hard rule: never drive into another car's space */
-   const solidAhead=cars.some(o=>{if(o===c)return false;const q=o.mesh.position,dx=q.x-px,dz=q.z-pz,now2=Math.hypot(dx,dz);return now2<2.6&&Math.hypot(dx-fx*dt*c.v,dz-fz*dt*c.v)<Math.min(now2,1.5)});
+   const solidAhead=cars.some(o=>{if(o===c||Math.abs(o.mesh.position.y-m.position.y)>1.5)return false;const q=o.mesh.position,dx=q.x-px,dz=q.z-pz,now2=Math.hypot(dx,dz);return now2<2.6&&Math.hypot(dx-fx*dt*c.v,dz-fz*dt*c.v)<Math.min(now2,1.5)});
    c.moving=!person&&!car&&!solidAhead;c.wait=resident||car||solidAhead||c.stuck?(c.wait||0)+dt:0;const old={x:c.x,z:c.z,at:c.at,path:c.path.slice(),ry:m.rotation.y,p:m.position.clone()};move(c,c.moving?dt*c.v:0);
    if(c.wait>7)respawn(c);
    const r=m.rotation.y;m.position.x+=Math.cos(r)*c.off;m.position.z-=Math.sin(r)*c.off;
    {const sx=Math.sin(r)*1.2,sz=Math.cos(r)*1.2;m.rotation.x=-Math.atan2(roadY(c.x+sx,c.z+sz)-roadY(c.x-sx,c.z-sz),2.4)}
    /* checked after the move, because turning swings the car sideways */
    const closer=(q,near)=>{const d=Math.hypot(q.x-m.position.x,q.z-m.position.z);return d<near&&d<Math.hypot(q.x-old.p.x,q.z-old.p.z)};
-   c.stuck=c.moving&&(cars.some(o=>o!==c&&closer(o.mesh.position,1.4))||folk.some(p=>p.mesh.visible&&closer(p.mesh.position,1.3)));if(c.bus&&c.moving&&!c.path.length&&c.at===busStops[c.leg]){c.dwell=3.5;c.leg=(c.leg+1)%busStops.length}
+   c.stuck=c.moving&&(cars.some(o=>o!==c&&Math.abs(o.mesh.position.y-m.position.y)<1.5&&closer(o.mesh.position,1.4))||folk.some(p=>p.mesh.visible&&closer(p.mesh.position,1.3)));if(c.bus&&c.moving&&!c.path.length&&c.at===busStops[c.leg]){c.dwell=3.5;c.leg=(c.leg+1)%busStops.length}
    if(c.stuck){c.moving=false;c.x=old.x;c.z=old.z;c.at=old.at;c.path=old.path;m.rotation.y=old.ry;m.position.copy(old.p);c.wait+=dt}})
   machines(now);const head=(now*.012)%(total+60);train.forEach((m,i)=>{const q=onRail(head-i*5.8);m.visible=!!q;if(q){m.position.set(q[0],roadY(q[0],q[1])+1.4,q[1]);m.rotation.y=q[2]}});
   cascade(now);
