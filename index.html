@@ -478,6 +478,40 @@ for(const side of[-1,1])for(let i=0;i<3;i++)if(side>0||i)props.push({x:X(730)+si
  const gs=signs.map(o=>{const g=new THREE.PlaneGeometry(o.w,.52),uv=g.attributes.uv,n=SHOPS.length;for(let i=0;i<uv.count;i++)uv.setY(i,1-(o.n+1-uv.getY(i))/n);g.rotateY(o.ry);g.translate(o.x,o.y,o.z);return g});
  if(gs.length)scene.add(new THREE.Mesh(mergeGeometries(gs),new THREE.MeshLambertMaterial({map:tx})))}
 
+/* ---------- foliage: painted leaf sprays on small cards ---------- */
+/* its own random numbers, so the planting plan stays put */
+let fseed=7;const fr=(a=0,b=1)=>a+(fseed=fseed*48271%2147483647)/2147483647*(b-a);
+function sprite(draw){const S=256,c=document.createElement('canvas');c.width=c.height=S;const q=c.getContext('2d');draw(q,S);
+ const d=q.getImageData(0,0,S,S).data,out=new Uint8Array(d.length);out.set(d);
+ /* give the clear pixels a leaf colour so edges do not turn dark from far away */
+ for(let i=0;i<out.length;i+=4)if(out[i+3]<90){out[i]=out[i+1]=out[i+2]=190}
+ const t=new THREE.DataTexture(out,S,S);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=4;t.needsUpdate=true;return t}
+const grey=(v,w=0)=>`rgb(${v+w|0},${v|0},${v-w*1.6|0})`;
+const blade=(q,x,y,a,l,w,col)=>{q.save();q.translate(x,y);q.rotate(a);q.fillStyle=col;q.beginPath();q.moveTo(0,0);q.quadraticCurveTo(w,l*.45,0,l);q.quadraticCurveTo(-w,l*.45,0,0);q.fill();q.restore()};
+const leafTex=sprite(q=>{for(let i=0;i<190;i++){const a=fr(0,6.28),r=Math.sqrt(fr())*96,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r;blade(q,x,y,a-1.57+fr(-1,1),fr(20,34),fr(9,15),grey(150+i*.5+fr(-25,15),fr(0,12)))}});
+const needleTex=sprite(q=>{q.strokeStyle='#8a7a60';q.lineWidth=5;q.beginPath();q.moveTo(0,128);q.lineTo(225,128);q.stroke();
+ for(let i=0;i<520;i++){const u=fr(),x=4+u*232,h=(1-u*.82)*92,side=i%2?1:-1;blade(q,x,128+fr(-5,5),side>0?fr(-1.05,-.25):Math.PI+fr(.25,1.05),h*fr(.55,1),4.2,grey(140+u*70+fr(-30,30),fr(-4,8)))}});
+const grassTex=sprite(q=>{for(let i=0;i<60;i++){const x=128+fr(-75,75),a=Math.PI+(x-128)/190+fr(-.3,.3);blade(q,x,256,a,fr(110,240),fr(5,8),grey(160+fr(-35,75),fr(0,14)))}});
+/* one flat card: centre, two half axes, lighting direction, shade */
+function leafCard(o,c,u,v,n,sh,sh2=sh){const P=[[-1,-1,0,0,sh2],[1,-1,1,0,sh2],[1,1,1,1,sh],[-1,1,0,1,sh]];for(const k of[0,1,2,0,2,3]){const[a,b,tu,tv,l]=P[k];o.p.push(c.x+u.x*a+v.x*b,c.y+u.y*a+v.y*b,c.z+u.z*a+v.z*b);o.n.push(n.x,n.y,n.z);o.t.push(tu,1-tv);o.c.push(l,l,l)}}
+const cards=fill=>{const o={p:[],n:[],t:[],c:[]};fill(o);const g=new THREE.BufferGeometry();for(const[k,a,m]of[['position',o.p,3],['normal',o.n,3],['uv',o.t,2],['color',o.c,3]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,m));return g};
+const UP=new V(0,1,0);
+/* a rounded crown of leaf clumps, darker inside and underneath */
+function crownCards(o,cx,cy,cz,rx,ry,n,size){for(let i=0;i<n;i++){const k=(i+.5)/n,yy=1-2*k,a=i*2.4+fr(-.4,.4),h=Math.sqrt(1-yy*yy),d=new V(Math.cos(a)*h,yy,Math.sin(a)*h),depth=fr(.55,1),
+ c=new V(cx+d.x*rx*depth,cy+d.y*ry*depth,cz+d.z*rx*depth),face=d.clone().add(new V(fr(-.7,.7),fr(-.3,.8),fr(-.7,.7))).normalize(),u=new V().crossVectors(UP,face).normalize().applyAxisAngle(face,fr(-.8,.8)),v=new V().crossVectors(face,u),z=size*fr(.8,1.2),sh=Math.min(1.15,(.62+.38*(d.y+1)/2)*(.6+.4*depth)*1.2);
+ leafCard(o,c,u.multiplyScalar(z),v.multiplyScalar(z),d.clone().add(new V(0,.55,0)).normalize(),sh,sh*.82)}}
+function pineCards(o,base,top,wide,tiers,per){for(let t=0;t<tiers;t++){const k=t/(tiers-1),y=base+(top-base-.9)*k,len=wide*(1-k*.78)*fr(.9,1.1);
+ for(let j=0;j<per;j++){const a=j/per*6.283+t*1.1+fr(-.2,.2),out=new V(Math.cos(a),0,Math.sin(a)),l=len*fr(.8,1.15),dir=out.clone().add(new V(0,fr(-.5,-.2),0)).normalize(),side=new V(-out.z,fr(-.25,.25),out.x).normalize(),sh=.7+.4*k+fr(-.08,.08);
+  leafCard(o,new V(0,y+.25,0).addScaledVector(dir,l/2),dir.clone().multiplyScalar(l/2),side.multiplyScalar(l*.46),out.clone().multiplyScalar(.7).add(UP).normalize(),sh)}}
+ for(let j=0;j<3;j++){const a=j*1.047,x=new V(Math.cos(a),0,Math.sin(a));leafCard(o,new V(0,top-.7,0),new V(0,.95,0),x.multiplyScalar(.55),UP,1.05)}}
+/* leaf material: cut-out, lit the same from both sides */
+function leafy(tex,bend){const m=new THREE.MeshLambertMaterial({map:tex,alphaTest:.42,side:THREE.DoubleSide,vertexColors:true});if(bend)sway(m,bend);const prev=m.onBeforeCompile;
+ m.onBeforeCompile=(h,r)=>{prev.call(m,h,r);h.fragmentShader=h.fragmentShader.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0','1.0'))};m.customProgramCacheKey=()=>'leaf'+bend;return m}
+const limb=(x0,y0,z0,x1,y1,z1,r0,r1)=>{const a=new V(x0,y0,z0),d=new V(x1,y1,z1).sub(a),L=d.length(),g=new THREE.CylinderGeometry(r1,r0,L,5,1,true).translate(0,L/2,0);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,d.normalize()));g.translate(x0,y0,z0);g.deleteAttribute('uv');return g.toNonIndexed()};
+const barkMat=sway(new THREE.MeshLambertMaterial({flatShading:true}),.014);
+const boughs=(h,r,n,reach)=>mergeGeometries([limb(0,0,0,0,h,0,r,r*.6),...Array.from({length:n},(_,i)=>{const a=i*2.4;return limb(0,h*(.55+i*.09),0,Math.cos(a)*reach,h*(.95+i*.12),Math.sin(a)*reach,r*.45,r*.15)})]);
+const greenery=[];
+
 /* rocks, trees, blossom */
 for(let i=0;i<2600;i++){const x=(rnd()-.5)*370,z=(rnd()-.5)*280,h=H(x,z),s=Math.abs(H(x+2,z)-h)+Math.abs(H(x,z+2)-h);
  const rr=.6+rnd()*(h>5?2.6:1);if((s>1.3||(h<.6&&h>-1.5))&&!lake(x,z)&&!nearRoad(x,z,rr+1.4)&&free(x,z,rr))put(new THREE.DodecahedronGeometry(rr),pick([0x84827a,0x97958c,0x74736d]),x,h,z,rnd()*6)}
@@ -489,29 +523,38 @@ for(let i=0;i<2600;i++){const x=(rnd()-.5)*370,z=(rnd()-.5)*280,h=H(x,z),s=Math.
   if((a>385&&a<895&&b>240&&b<665)||(a>970&&a<1420&&b>290&&b<645)||(a<390&&a>40&&b>575&&b<870)||(a>590&&a<975&&b>740&&b<945)||(a>650&&a<960&&b>60&&b<200))continue;
   spots.push([x,h,z,.7+rnd()*.7])}
  const m=new THREE.Matrix4(),c=new THREE.Color();
- const tint=(g,r,gr,b)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([r,gr,b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
- const trunk=(h,r=.22,col=[2.4,1.3,1.6])=>tint(new THREE.CylinderGeometry(r*.7,r,h,5).translate(0,h/2,0),...col),crown=g=>tint(g,1,1,1);
+ /* pine, broadleaf, poplar, birch: trunk, bark colour, crown, leaf colours */
  const kinds=[
-  [[trunk(1),crown(new THREE.ConeGeometry(1.5,3,7).translate(0,2.2,0)),crown(new THREE.ConeGeometry(1.1,2.6,7).translate(0,3.6,0)),crown(new THREE.ConeGeometry(.7,1.8,7).translate(0,4.8,0))],[0x2f4f2c,0x3a5c30,0x26432a,0x466634]],
-  [[trunk(2,.3),crown(new THREE.IcosahedronGeometry(1.45,1).translate(0,3,0)),crown(new THREE.IcosahedronGeometry(1,0).translate(1,2.5,.3)),crown(new THREE.IcosahedronGeometry(1.05,0).translate(-.8,2.6,-.5)),crown(new THREE.IcosahedronGeometry(.8,0).translate(.1,4.1,.2))],[0x4f7d33,0x5d8a36,0x6a8f34,0x7d8f38]],
-  [[trunk(1.2),crown(new THREE.IcosahedronGeometry(1,1).scale(.75,2.5,.75).translate(0,3.2,0))],[0x3f6b30,0x54803a,0x335a2c]],
-  [[trunk(2.8,.16,[9,4.5,9]),crown(new THREE.IcosahedronGeometry(.95,0).translate(0,3.3,0)),crown(new THREE.IcosahedronGeometry(.7,0).translate(.5,4.1,-.2)),crown(new THREE.IcosahedronGeometry(.65,0).translate(-.55,2.8,.3))],[0x7fa044,0x93a846,0xb59a3c]]];
+  [()=>boughs(2.2,.24,0,0),0x5a4234,o=>pineCards(o,1,5.9,1.9,8,7),needleTex,[0x547a48,0x628a4a,0x476c44,0x6f9252]],
+  [()=>boughs(2.7,.32,4,1),0x6b5340,o=>{crownCards(o,0,3.6,0,1.55,1.35,46,.62);crownCards(o,.9,2.9,.3,.85,.7,12,.5);crownCards(o,-.8,3,-.5,.9,.75,12,.5)},leafTex,[0x6f9a44,0x85a84a,0x5c8a40,0x9aa84e]],
+  [()=>boughs(2,.2,2,.3),0x6b5340,o=>crownCards(o,0,3.3,0,.8,2.45,52,.5),leafTex,[0x668f42,0x7da04a,0x567e40]],
+  [()=>boughs(3.5,.15,3,.6),0xddd9ce,o=>{crownCards(o,0,3.9,0,1,1.25,30,.45);crownCards(o,.4,3,.2,.7,.6,9,.4)},leafTex,[0x9cbc52,0xb2c25a,0xd2bc50]]];
  const which=spots.map(([x,y,z])=>{const n=Math.sin(x*.07+z*.03)+Math.cos(z*.09-x*.04),r=rnd();return y>6?(r<.85?0:2):n>.5?(r<.7?1:r<.85?3:0):n<-.6?(r<.6?3:r<.8?2:1):(r<.6?0:r<.8?1:2)});
- kinds.forEach(([parts,cols],k)=>{const list=spots.filter((_,i)=>which[i]==k);const im=new THREE.InstancedMesh(mergeGeometries(parts),sway(new THREE.MeshLambertMaterial({flatShading:true,vertexColors:true}),.014),list.length);
-  list.forEach(([x,y,z,s],i)=>{im.setMatrixAt(i,m.makeRotationY(rnd()*6).scale(new V(s,s*(.85+rnd()*.35),s)).setPosition(x,y-.3,z));im.setColorAt(i,c.set(pick(cols)))});im.castShadow=true;scene.add(im)});
- const scatter=(geo,cols,count,ok,scale,bend=0)=>{const mat=new THREE.MeshLambertMaterial({flatShading:true}),im=new THREE.InstancedMesh(geo,bend?sway(mat,bend):mat,count);let n=0;
+ const planted=(geo,mat,list,shadow)=>{const im=new THREE.InstancedMesh(geo,mat,list.length);list.forEach(([mx,col],i)=>{im.setMatrixAt(i,mx);im.setColorAt(i,col)});im.castShadow=shadow;scene.add(im);return im};
+ kinds.forEach(([trunk,bark,crown,tex,cols],k)=>{const list=spots.filter((_,i)=>which[i]==k).map(([x,y,z,s])=>{const mx=new THREE.Matrix4().makeRotationY(rnd()*6).scale(new V(s,s*(.85+rnd()*.35),s)).setPosition(x,y-.3,z);return[mx,new THREE.Color(pick(cols))]});
+  const leaves=leafy(tex,.014),wood=new THREE.Color(bark);planted(trunk(),barkMat,list.map(([mx])=>[mx,wood]),true);
+  for(let v=0;v<3;v++)planted(cards(crown),leaves,list.filter((_,i)=>i%3==v),true)});
+ const scatter=(geo,cols,count,ok,scale,bend=0,own)=>{const mat=own||new THREE.MeshLambertMaterial({flatShading:true}),im=new THREE.InstancedMesh(geo,own?mat:bend?sway(mat,bend):mat,count);let n=0;
   for(let i=0;i<count*14&&n<count;i++){const a=rnd()*1448,b=rnd()*1086,x=X(a),z=Z(b),h=H(x,z);if(!ok(x,z,h,a,b))continue;const s=scale();im.setMatrixAt(n,m.makeRotationY(rnd()*6).scale(new V(s,s,s)).setPosition(x,h,z));im.setColorAt(n,c.set(pick(cols)));n++}
   im.count=n;scene.add(im);return im};
  const wild=(x,z,h,a,b)=>!lake(x,z)&&segDist(x,z,bank)>1.2&&h>1.75&&h<9&&!nearRoad(x,z,3.5)&&free(x,z,.6)&&!(a>385&&a<895&&b>240&&b<665)&&!(a>970&&a<1420&&b>290&&b<645)&&!(a>590&&a<790&&b>840&&b<945)&&!fields.some(f=>Math.abs(x-X(f[0]))<f[2]/2+1&&Math.abs(z-Z(f[1]))<f[3]/2+1);
- const leaf=mergeGeometries([new THREE.CylinderGeometry(.18,.25,1.4,5).translate(0,.7,0).toNonIndexed(),new THREE.IcosahedronGeometry(1.3,0).translate(0,2.3,0),new THREE.IcosahedronGeometry(.9,0).translate(.8,1.9,.3)]);
- scatter(leaf,[0x5d8a36,0x6f9a3c,0x4f7d33,0x86a042,0xb08a3a],520,wild,()=>.7+rnd()*.6,.025).castShadow=true;
- const tuft=mergeGeometries([0,1,2,3].map(i=>new THREE.ConeGeometry(.09,.55,3).translate(Math.cos(i*1.6)*.2,.25,Math.sin(i*1.6)*.2)));
- scatter(tuft,[0x7f9c46,0x93a94f,0x66843a],6500,wild,()=>.5+rnd()*.55,.34);
- scatter(new THREE.IcosahedronGeometry(.1,0).translate(0,.08,0),[0xf2e45a,0xf4f4f4,0xd86a8a,0x9a7ad0],1500,wild,()=>.7+rnd()*.6,.5);
+ const bush=cards(o=>{crownCards(o,0,.75,0,.95,.7,20,.45);crownCards(o,.75,.5,.3,.55,.45,7,.36)});
+ const bushes=scatter(bush,[0x729c44,0x86a84a,0x5f8c40,0x98ac50,0xb89c48],520,wild,()=>.7+rnd()*.6,.025,leafy(leafTex,.025));bushes.castShadow=true;
+ const tuft=cards(o=>{for(let j=0;j<3;j++){const a=j*1.047+.3,x=new V(Math.cos(a),0,Math.sin(a));leafCard(o,new V(x.z*.08,.33,-x.x*.08),x.multiplyScalar(.45),new V(0,.35,0),UP,1.1,.6)}});
+ const meadow=leafy(grassTex,.34);
+ greenery.push(scatter(tuft,[0x8fb04c,0xa6b958,0x78a044,0xb4b462],6500,wild,()=>.5+rnd()*.55,.34,meadow));
+ {const m2=new THREE.Matrix4(),c2=new THREE.Color(),im=new THREE.InstancedMesh(tuft,meadow,7000);let n=0;
+  for(let i=0;i<60000&&n<7000;i++){const a=fr(0,1448),b=fr(0,1086),x=X(a),z=Z(b),h=H(x,z);if(!wild(x,z,h,a,b))continue;
+   /* grass grows in clumps */
+   const many=Math.min(5,7000-n);for(let k=0;k<many;k++){const gx=x+fr(-1,1),gz=z+fr(-1,1),k2=fr(.4,1.15);im.setMatrixAt(n,m2.makeRotationY(fr(0,6)).scale(new V(k2,k2*fr(.7,1.3),k2)).setPosition(gx,H(gx,gz),gz));im.setColorAt(n,c2.set([0x86a848,0x9db354,0x6f9640][n%3]));n++}}
+  im.count=n;scene.add(im);greenery.push(im)}
+ const bloom=mergeGeometries([0,1,2,3,4].map(i=>new THREE.IcosahedronGeometry(.055,0).translate(Math.cos(i*2.4)*.05*i,.14+(i%3)*.08,Math.sin(i*2.4)*.05*i)));
+ greenery.push(scatter(bloom,[0xf2e45a,0xf4f4f4,0xd86a8a,0x9a7ad0],1500,wild,()=>.7+rnd()*.6,.5));
  const shore=(x,z,h)=>h>-.1&&h<1.2&&segDist(x,z,river)<13;
  scatter(new THREE.DodecahedronGeometry(.7,0),[0x8d8a80,0xa29d90,0x6f6c64],650,shore,()=>.5+rnd());
  scatter(mergeGeometries([0,1,2,3,4].map(i=>new THREE.CylinderGeometry(.03,.05,1.3+i*.15,3).translate(Math.cos(i*2.4)*.25,.7,Math.sin(i*2.4)*.25))),[0x8c9a4a,0xa89c55],500,shore,()=>.8+rnd()*.5,.11);
- for(const s of'232,610 70,625 310,705 232,672 290,757 35,710'.split(' ')){const[a,b]=s.split(',').map(Number);const x=X(a),z=Z(b);if(nearRoad(x,z,3.6))continue;const y=H(x,z);cyl(.25,.4,2.6,0x6b4a34,x,y,z,6);put(new THREE.IcosahedronGeometry(1.6,1),0xe79ab4,x,y+3.6,z)}
+ for(const s of'232,610 70,625 310,705 232,672 290,757 35,710'.split(' ')){const[a,b]=s.split(',').map(Number);const x=X(a),z=Z(b);if(nearRoad(x,z,3.6))continue;const y=H(x,z);cyl(.25,.4,2.6,0x6b4a34,x,y,z,6);
+  const m=new THREE.Mesh(cards(o=>{crownCards(o,0,0,0,1.8,1.35,52,.55)}),leafy(leafTex,0));m.material.color.set(0xffb4cc);m.position.set(x,y+3.5,z);m.castShadow=true;scene.add(m)}
 }
 /* rail */
 for(const o of[-.8,.8])ribbon(rail.map(([x,z])=>[x+o,z]),.25,0x4a4038,.25);ribbon(rail,3,0x7a7266,-.05);
@@ -537,8 +580,11 @@ land_(new THREE.PlaneGeometry(90,175,72,140).rotateX(-Math.PI/2).translate(-144,
  /* forest on the surrounding hills */
  const c=new THREE.Color();
  const spots=[];for(let i=0;i<9000&&spots.length<3200;i++){const x=(rnd()-.5)*640,z=(rnd()-.5)*520;if(Math.abs(x)<191&&Math.abs(z)<146)continue;const h=H(x,z);if(h<1.6||h>25||segDist(x,z,rail)<5||segDist(x,z,river)<14||lake(x,z))continue;spots.push([x,h,z,.9+rnd()])}
- const cone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,5,6).translate(0,2.5,0),new THREE.MeshLambertMaterial({flatShading:true}),spots.length),mm=new THREE.Matrix4();
- spots.forEach(([x,y,z,k],i)=>{cone.setMatrixAt(i,mm.makeScale(k,k,k).setPosition(x,y-.4,z));cone.setColorAt(i,c.set(pick([0x2f4f2c,0x3a5c30,0x26432a,0x466634])))});scene.add(cone)}
+ const fir=mergeGeometries([[1.85,2.5,1.8],[1.45,2.2,3],[1,2,4.1]].map(([r,h,y],t)=>{const g=new THREE.ConeGeometry(r,h,9,1,true).rotateY(t*.7).toNonIndexed(),q=g.attributes.position,col=[];
+  for(let i=0;i<q.count;i++){const low=q.getY(i)<0,x=q.getX(i),z=q.getZ(i);if(low){const a=Math.round(Math.atan2(x,z)/.698),j=1+.28*(a&1?1:-1);q.setX(i,x*j);q.setZ(i,z*j)}const l=low?.62+t*.08:1.15;col.push(l,l,l)}
+  g.translate(0,y,0);g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.deleteAttribute('uv');return g}));
+ const cone=new THREE.InstancedMesh(fir,new THREE.MeshLambertMaterial({flatShading:true,vertexColors:true,side:THREE.DoubleSide}),spots.length),mm=new THREE.Matrix4();
+ spots.forEach(([x,y,z,k],i)=>{cone.setMatrixAt(i,mm.makeRotationY(i*2.4).scale(new V(k,k*(.85+i%7*.06),k)).setPosition(x,y-.4,z));cone.setColorAt(i,c.set(pick([0x34572f,0x426a35,0x2b4c2e,0x50723a])))});scene.add(cone)}
 /* water: depth and current are baked into one small map that the shader reads */
 const WX=-200,WZ=-260,WW=400,WD=580;
 const sunDir={value:new V(0,1,0)};
@@ -622,7 +668,7 @@ function reflect(){
  /* cut off everything under the water */
  const pl=new THREE.Plane(new THREE.Vector3(0,1,0),-(m.y+.04)).applyMatrix4(vcam.matrixWorldInverse),c=new THREE.Vector4(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant),e=vcam.projectionMatrix.elements,q=new THREE.Vector4((Math.sign(c.x)+e[8])/e[0],(Math.sign(c.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
  c.multiplyScalar(2/c.dot(q));e[2]=c.x;e[6]=c.y;e[10]=c.z+1;e[14]=c.w;
- const hide=[water,lakeWater,rain].filter(o=>o.visible);hide.forEach(o=>o.visible=false);
+ const hide=[water,lakeWater,rain,...greenery].filter(o=>o.visible);hide.forEach(o=>o.visible=false);
  renderer.setRenderTarget(m.rt);renderer.clear();renderer.render(scene,vcam);renderer.setRenderTarget(null);
  hide.forEach(o=>o.visible=true);m.ready=true;m.u.uHas.value=1;}
 const water=new THREE.Mesh(new THREE.PlaneGeometry(900,770,2,2).rotateX(-Math.PI/2),mirrors[0].mat);water.position.y=.15;scene.add(water);
