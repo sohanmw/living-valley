@@ -19,7 +19,7 @@ const $ = i => document.getElementById(i);
 const DESK = matchMedia('(pointer:fine)').matches && Math.max(screen.width, screen.height) >= 1000;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, DESK ? 2 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, DESK ? 1.5 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
@@ -270,7 +270,7 @@ for (const p of folkSys.folk) {
   folkSys.move(p, 20 + rnd() * 120);
 }
 
-const maxPR = Math.min(devicePixelRatio, DESK ? 2 : 1.75);
+const maxPR = Math.min(devicePixelRatio, 1.5);
 let pr = maxPR, frames = 0, since = performance.now(), shadowAt = -9, shadowWet = 0, slowFor = 0;
 
 addEventListener('resize', () => {

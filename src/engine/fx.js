@@ -11,16 +11,17 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 export function createBloom(renderer, scene, cam, desk) {
   let composer = null;
   let bloomPass = null;
-  let enabled = desk;
+  let enabled = false; // Disabled by default for 60 FPS; toggleable via __dbg.bloom = true
 
-  if (desk) {
+  function ensureComposer() {
+    if (composer) return;
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, cam));
     bloomPass = new UnrealBloomPass(
       new THREE.Vector2(innerWidth, innerHeight),
-      0.22, // subtle strength
-      0.45, // radius
-      0.84  // high threshold so only bright lamps, windows, headlights glow
+      0.22,
+      0.45,
+      0.84
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -28,7 +29,10 @@ export function createBloom(renderer, scene, cam, desk) {
 
   return {
     get enabled() { return enabled && !!composer; },
-    set enabled(v) { enabled = !!v && !!composer; },
+    set enabled(v) {
+      enabled = !!v;
+      if (enabled && desk) ensureComposer();
+    },
     setSize(w, h, pr) {
       if (!composer) return;
       composer.setPixelRatio(pr);
@@ -36,7 +40,6 @@ export function createBloom(renderer, scene, cam, desk) {
     },
     render(clock) {
       if (enabled && composer) {
-        // Slightly stronger glow at dusk/night, gentler during bright midday
         const a = (clock - 6) / 12 * Math.PI;
         const daylight = Math.max(0, Math.min(1, Math.sin(a) * 2.5 + 0.15));
         bloomPass.strength = 0.12 + (1 - daylight) * 0.22;

@@ -10,7 +10,7 @@
 :root{
   --ink:#f5f2ea;
   --dim:rgba(245,242,234,.58);
-  --glass:rgba(15,22,26,.72);
+  --glass:rgba(15,22,26,.88);
   --line:rgba(255,255,255,.11);
   --hover:rgba(255,255,255,.09);
   --accent:#f5b756;
@@ -24,8 +24,6 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 
 .glass{
   background:var(--glass);
-  backdrop-filter:blur(14px) saturate(130%);
-  -webkit-backdrop-filter:blur(14px) saturate(130%);
   border:1px solid var(--line);
   border-radius:16px;
   box-shadow:0 12px 36px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.08);
@@ -122,7 +120,7 @@ body.wide #bar{left:14px}
 #map canvas{display:block;width:200px;height:150px;border-radius:10px;border:1px solid rgba(255,255,255,.1);cursor:crosshair}
 
 /* Floating pins & tooltips */
-#labels span{position:fixed;transform:translate(-50%,-100%);background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:12px;white-space:nowrap}
+#labels span{position:fixed;transform:translate(-50%,-100%);background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:12px;white-space:nowrap}
 #labels button{position:fixed;left:0;top:0;will-change:transform;display:flex;flex-direction:column;align-items:center;gap:3px;z-index:1}
 #labels button em{font-style:normal;white-space:nowrap;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.22);transition:background .15s,color .15s,transform .15s}
 #labels button u{width:8px;height:8px;border-radius:50%;border:2px solid #fff;background:var(--c);box-shadow:0 0 0 3px rgba(0,0,0,.22)}
