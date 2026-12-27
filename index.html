@@ -29,6 +29,11 @@ button.on{background:var(--accent);color:#1b1b1b}
 #stick{position:fixed;left:18px;bottom:calc(130px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.4);display:none;touch-action:none}
 #knob{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:var(--ink);opacity:.8}
 #bar button{padding:8px 11px;font-size:13px}
+body.desk #stick{display:none!important}
+body.desk button{cursor:pointer}
+#help{position:fixed;right:14px;bottom:14px;max-width:330px;background:var(--panel);border-radius:14px;padding:10px 14px;font-size:12px;line-height:1.7;opacity:.85}
+@media (max-width:1250px){#help{bottom:120px}}
+body.bare #top,body.bare #bar,body.bare #help,body.bare #card{display:none!important}
 </style>
 <div id="labels"></div>
 <div id="top"><div id="clock">Living Valley</div><button id="names">Places</button></div>
@@ -233,17 +238,19 @@ function H0(x,z){
 }
 const roadY=(x,z)=>{const r=damNear(x,z);return r&&r.d<3?r.y:Math.max(H(x,z),1.9)+.02};
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
+/* a computer with a mouse or trackpad gets the richer picture and keyboard controls; phones stay as they were */
+const DESK=matchMedia('(pointer:fine)').matches&&Math.max(screen.width,screen.height)>=1000;
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,DESK?2:1.75));renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cc3d8);scene.fog=new THREE.Fog(0x9cc3d8,380,1000);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cc3d8);scene.fog=new THREE.Fog(0x9cc3d8,DESK?460:380,DESK?1250:1000);
 const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.3,1500);
 const ctl=new MapControls(cam,renderer.domElement);
 ctl.target.set(-8,0,0);cam.position.set(-8,190,170);ctl.maxPolarAngle=1.28;ctl.minDistance=20;ctl.maxDistance=420;ctl.enableDamping=true;
 if(innerWidth<innerHeight){cam.position.set(-8,330,270)}
 const hemi=new THREE.HemisphereLight(0xdcecff,0x5a5038,1.3);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff0d0,2.2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sun=new THREE.DirectionalLight(0xfff0d0,2.2);sun.castShadow=true;sun.shadow.mapSize.setScalar(DESK?Math.min(4096,renderer.capabilities.maxTextureSize):2048);
 Object.assign(sun.shadow.camera,{left:-210,right:210,top:210,bottom:-210,far:900});sun.shadow.bias=-.0006;sun.shadow.normalBias=.35;sun.shadow.radius=3;scene.add(sun,sun.target);
 const shade=new V();let shadeSize=210;
 
@@ -708,7 +715,7 @@ for(const[a,b,w,d]of[[660,848,9,5],[630,840,4,5],[625,895,11,8],[680,925,10,5],[
  {const done=[];for(let r=0;r<PAVED;r++){const l=roadSrc[r];let next=3,side=1;for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]=l[i],L=Math.hypot(bx-ax,bz-az)||1;
    while(next<L){const t=next/L,nx=-(bz-az)/L,nz=(bx-ax)/L,x=ax+(bx-ax)*t+nx*3.4*side,z=az+(bz-az)*t+nz*3.4*side;next+=15;side=-side;
     if(!inside(x,z)||done.some(o=>Math.hypot(o[0]-x,o[1]-z)<9)||!clear(x,z,.5,.5)||roadSrc.some((m,k)=>k<PAVED&&segDist(x,z,m)<3.1))continue;done.push([x,z]);take(x,z,.6,.6);
-    cyl(.1,.15,6,0x50565d,x,Y,z,6);box(.1,.1,1.5,0x50565d,x-nx*side*-.65,Y+5.9,z-nz*side*-.65,Math.atan2(nx,nz));const hx=x+nx*side*1.3,hz=z+nz*side*1.3;box(.55,.22,.55,0xfff2c4,hx,Y+5.75,hz,0,glass);lampGlow.push([hx,Y+.3,hz])}next-=L}}}
+    cyl(.1,.15,6,0x50565d,x,Y,z,6);box(.1,.1,1.5,0x50565d,x-nx*side*-.65,Y+5.9,z-nz*side*-.65,Math.atan2(nx,nz));const hx=x+nx*side*1.3,hz=z+nz*side*1.3;box(.55,.22,.55,0xfff2c4,hx,Y+5.75,hz,0,glass);lampGlow.push([hx,Y+.3,hz,5.45])}next-=L}}}
  /* more works on the southern half */
  const works=(a,b,w,d,draw)=>{for(const k of[1,.85,.72,.6]){const t=place(X(a),Z(b),w*k,d*k,0,{street:3.3,track:1.6,slope:.8,gap:.6},18);if(t){take(t.x,t.z,t.w,t.d);draw(t.x,t.z,t.w,t.d);return}}};
  /* garment factory with a saw-tooth roof that lets in the north light */
@@ -866,6 +873,11 @@ for(let i=0;i<2600;i++){const x=(rnd()-.5)*370,z=(rnd()-.5)*280,h=H(x,z),s=Math.
    /* grass grows in clumps */
    const many=Math.min(5,7000-n);for(let k=0;k<many;k++){const gx=x+fr(-1,1),gz=z+fr(-1,1),k2=fr(.4,1.15);im.setMatrixAt(n,m2.makeRotationY(fr(0,6)).scale(new V(k2,k2*fr(.7,1.3),k2)).setPosition(gx,H(gx,gz),gz));im.setColorAt(n,c2.set([0x86a848,0x9db354,0x6f9640][n%3]));n++}}
   im.count=n;scene.add(im);greenery.push(im)}
+ if(DESK){ /* a thicker meadow, with its own dice so the valley stays where it is */
+  let q=77;const die=()=>(q=q*48271%2147483647)/2147483647,m2=new THREE.Matrix4(),c2=new THREE.Color(),MAX=14000,im=new THREE.InstancedMesh(tuft,meadow,MAX);let n=0;
+  for(let i=0;i<120000&&n<MAX;i++){const a=die()*1448,b=die()*1086,x=X(a),z=Z(b),h=H(x,z);if(!wild(x,z,h,a,b))continue;
+   for(let k=0;k<5&&n<MAX;k++){const gx=x-1.2+die()*2.4,gz=z-1.2+die()*2.4,k2=.35+die()*.6;im.setMatrixAt(n,m2.makeRotationY(die()*6).scale(new V(k2,k2*(.7+die()*.6),k2)).setPosition(gx,H(gx,gz),gz));im.setColorAt(n++,c2.set([0x86a848,0x9db354,0x6f9640,0xa8ac5c][die()*4|0]))}}
+  im.count=n;im.receiveShadow=true;scene.add(im);greenery.push(im)}
  const bloom=mergeGeometries([0,1,2,3,4].map(i=>new THREE.IcosahedronGeometry(.055,0).translate(Math.cos(i*2.4)*.05*i,.14+(i%3)*.08,Math.sin(i*2.4)*.05*i)));
  greenery.push(scatter(bloom,[0xf2e45a,0xf4f4f4,0xd86a8a,0x9a7ad0],1500,wild,()=>.7+rnd()*.6,.5));
  const shore=(x,z,h)=>h>-.1&&h<1.2&&segDist(x,z,river)<13;
@@ -978,7 +990,7 @@ function reflect(){
  if(!seen.length)return;
  /* one surface per frame; a new one is drawn at once */
  const m=seen.find(m=>!m.ready)||seen[turn++%seen.length];
- renderer.getDrawingBufferSize(rsize);const w=Math.max(64,rsize.x*.42|0),h=Math.max(64,rsize.y*.42|0);if(m.rt.width!==w||m.rt.height!==h)m.rt.setSize(w,h);
+ renderer.getDrawingBufferSize(rsize);const w=Math.max(64,rsize.x*(DESK?.55:.42)|0),h=Math.max(64,rsize.y*(DESK?.55:.42)|0);if(m.rt.width!==w||m.rt.height!==h)m.rt.setSize(w,h);
  const fwd=cam.getWorldDirection(new THREE.Vector3()),at=eye.clone().add(fwd);
  vcam.position.set(eye.x,2*m.y-eye.y,eye.z);vcam.up.set(0,1,0).applyQuaternion(cam.quaternion);vcam.up.y*=-1;vcam.lookAt(at.x,2*m.y-at.y,at.z);
  vcam.far=cam.far;vcam.updateMatrixWorld();vcam.projectionMatrix.copy(cam.projectionMatrix);
@@ -1606,18 +1618,39 @@ const setStick=e=>{const r=$('stick').getBoundingClientRect();let x=(e.clientX-r
 $('stick').onpointerdown=e=>{stick.id=e.pointerId;$('stick').setPointerCapture(e.pointerId);setStick(e)};
 $('stick').onpointermove=e=>{if(e.pointerId==stick.id)setStick(e)};
 $('stick').onpointerup=$('stick').onpointercancel=()=>{stick.id=null;stick.x=stick.y=0;$('knob').style.transform=''};
-const keys={};addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>keys[e.key]=0);
+const keys={},release=()=>{for(const k in keys)keys[k]=0};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey){release();return}keys[e.code]=1;
+ if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if(e.repeat)return;
+ const press=id=>$(id).click();
+ if(e.code=='Digit1')press('fly');else if(e.code=='Digit2')press('walk');else if(e.code=='KeyM')press('meet');else if(e.code=='KeyP'||e.code=='Space')press('run');else if(e.code=='KeyN')press('names');
+ else if(e.code=='KeyT'){if(mode!='fly')setMode('fly');ctl.autoRotate=!ctl.autoRotate}
+ else if(e.code=='KeyH')document.body.classList.toggle('bare');
+ else if(e.code=='KeyG')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()});
+addEventListener('keyup',e=>{keys[e.code]=0;if(e.key=='Meta')release()});addEventListener('blur',release);
+addEventListener('click',e=>e.target.closest?.('button')?.blur());
+ctl.autoRotateSpeed=.6;
+if(DESK){document.body.classList.add('desk');ctl.zoomToCursor=true;ctl.minDistance=9;ctl.maxPolarAngle=1.4;
+ const help=document.createElement('div');help.id='help';help.innerHTML='<b>Fly</b> W A S D move · Q E turn · R F zoom · drag to pan · Shift + drag to tilt and turn · T tour<br><b>Walk</b> W A S D · drag to look · Shift run<br>1 fly · 2 walk · M meet · Space pause · N places · H hide buttons · G full screen';document.body.append(help)}
+/* fly the camera from the keyboard: slide over the ground, swing round, and zoom */
+const UPV=new V(0,1,0);
+function flyKeys(dt){const k=c=>keys[c]?1:0,f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),r=k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft'),turn=k('KeyQ')-k('KeyE'),zoom=k('KeyF')+k('Minus')-k('KeyR')-k('Equal');
+ if(!(f||r||turn||zoom))return;follow=null;const off=cam.position.clone().sub(ctl.target),d=off.length(),a=Math.atan2(off.x,off.z),sp=Math.max(14,d*.8)*(keys.ShiftLeft||keys.ShiftRight?2.2:1)*dt;
+ const mx=(-Math.sin(a)*f+Math.cos(a)*r)*sp,mz=(-Math.cos(a)*f-Math.sin(a)*r)*sp;ctl.target.x+=mx;ctl.target.z+=mz;
+ off.applyAxisAngle(UPV,turn*dt*1.4).setLength(Math.max(ctl.minDistance,Math.min(ctl.maxDistance,d*Math.exp(zoom*dt*1.3))));cam.position.copy(ctl.target).add(off)}
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 const pin=new THREE.Mesh(new THREE.ConeGeometry(.8,1.6,4).rotateX(Math.PI),new THREE.MeshBasicMaterial({color:0xffb020}));scene.add(pin);
 const pools=new THREE.InstancedMesh(new THREE.CircleGeometry(2.4,16).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffb95a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}),lampGlow.length);
-lampGlow.forEach((p,i)=>pools.setMatrixAt(i,new THREE.Matrix4().setPosition(...p)));scene.add(pools);
+lampGlow.forEach((p,i)=>pools.setMatrixAt(i,new THREE.Matrix4().setPosition(p[0],p[1],p[2])));scene.add(pools);
+const halos=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d'),g=q.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,238,190,1)');g.addColorStop(.18,'rgba(255,200,110,.55)');g.addColorStop(1,'rgba(255,170,70,0)');q.fillStyle=g;q.fillRect(0,0,64,64);
+ const m=new THREE.PointsMaterial({map:new THREE.CanvasTexture(c),size:5,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+ const pts_=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(lampGlow.flatMap(p=>[p[0],p[1]-.3+(p[3]||3.4),p[2]]),3)),m);pts_.visible=DESK;scene.add(pts_);return m})();
 const night=new THREE.Color(0x1b2c4e),day=new THREE.Color(0x9cc3d8),dusk=new THREE.Color(0xe0946a);
 function sky(){
  const a=(clock-6)/12*Math.PI,el=Math.sin(a),k=Math.max(0,Math.min(1,el*2.5+.15)),d=Math.max(0,1-Math.abs(el)*4);
  scene.background.copy(night).lerp(day,k).lerp(dusk,d*.6);scene.fog.color.copy(scene.background);
  sun.position.set(Math.cos(a)*250,Math.max(30,el*260),90);sunDir.value.copy(sun.position).normalize();sun.position.add(shade);sun.intensity=2.3*k;sun.color.set(0xfff0d0).lerp(dusk,d);
- hemi.intensity=.9+.5*k;winMat.emissiveIntensity=(1-k)*.9;pools.material.opacity=(1-k)*.22;
+ hemi.intensity=.9+.5*k;winMat.emissiveIntensity=(1-k)*.9;pools.material.opacity=(1-k)*.22;halos.opacity=(1-k)*.85;
 }
 function gloom(dt){wet+=([0,.45,.8][weather]-wet)*Math.min(1,dt*2);const g=new THREE.Color(0x6d7884).multiplyScalar(.3+.7*Math.min(1,hemi.intensity-.4));
  scene.background.lerp(g,wet);scene.fog.color.copy(scene.background);sun.intensity*=1-wet*.8}
@@ -1712,15 +1745,16 @@ function step(dt,now,quiet){
  sky();gloom(dt);if(!paused)scenery(dt,now);heavens(dt);if(!paused)waterLife(dt,now);sound.update(now);
  if(mode=='walk'){
   greet(now);
-  const f=-stick.y+(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0),r=stick.x+(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0);
+  const f=-stick.y+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),r=stick.x+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),pace=keys.ShiftLeft||keys.ShiftRight?19:9;yaw+=((keys.KeyQ?1:0)-(keys.KeyE?1:0))*dt*1.8;
   let vx=-Math.sin(yaw)*f+Math.cos(yaw)*r,vz=-Math.cos(yaw)*f-Math.sin(yaw)*r;
   if(f||r)goTo=null;else if(goTo){const dx=goTo.x-me.x,dz=goTo.z-me.z,d=Math.hypot(dx,dz);if(d<1)goTo=null;else{vx=dx/d;vz=dz/d}}
-  const nx=me.x+vx*dt*9,nz=me.z+vz*dt*9;
+  const nx=me.x+vx*dt*pace,nz=me.z+vz*dt*pace;
   const ok=walkable,stuck=!ok(me.x,me.z);
   if(stuck||ok(nx,me.z))me.x=nx;if(stuck||ok(me.x,nz))me.z=nz;
   if(vx||vz)bob+=dt*9;
   eye+=(roadY(me.x,me.z)-eye)*Math.min(1,dt*8);cam.position.set(me.x,eye+2.2+Math.sin(bob)*.07,me.z);cam.rotation.set(pitch,yaw,0,'YXZ');
  }else{
+  flyKeys(dt);
   {const t=ctl.target,cx=Math.max(-170,Math.min(170,t.x)),cz=Math.max(-130,Math.min(130,t.z));cam.position.x+=cx-t.x;cam.position.z+=cz-t.z;t.x=cx;t.z=cz}
   if(follow){const d=new V(follow.x,roadY(follow.x,follow.z),follow.z).sub(ctl.target).multiplyScalar(Math.min(1,dt*4));ctl.target.add(d);cam.position.add(d)}
   ctl.update();
@@ -1741,7 +1775,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 /* start everyone partway into their morning */
 for(const p of folk){plan(p,clock);move(p,20+rnd()*120)}
 /* keep it smooth: lower the resolution if frames are slow, raise it again when there is room */
-const maxPR=Math.min(devicePixelRatio,1.75);let pr=maxPR,frames=0,since=performance.now(),shadowAt=-9,shadowWet=0,slowFor=0;
+const maxPR=Math.min(devicePixelRatio,DESK?2:1.75);let pr=maxPR,frames=0,since=performance.now(),shadowAt=-9,shadowWet=0,slowFor=0;
 function tune(now){wind.value=now*.001;
  {const f=mode=='walk'?me:ctl.target,d=cam.position.distanceTo(ctl.target),size=mode=='walk'?60:d<80?70:d<150?115:210;
   if(size!=shadeSize||Math.hypot(f.x-shade.x,f.z-shade.z)>size*.25){shadeSize=size;shade.set(size<210?f.x:0,0,size<210?f.z:0);sun.target.position.copy(shade);Object.assign(sun.shadow.camera,{left:-size,right:size,top:size,bottom:-size});sun.shadow.camera.updateProjectionMatrix();shadowAt=-9}}
