@@ -64,9 +64,10 @@ export function buildWorld({ scene, DESK, wind, sway }) {
 
   let groundGeo, groundTex;
   {
-    const segX = 220, segZ = 170, cols = segX + 1;
-    const g = new THREE.PlaneGeometry(380, 290, segX, segZ);
+    const segX = 220, segZ = 185, cols = segX + 1;
+    const g = new THREE.PlaneGeometry(380, 320, segX, segZ);
     g.rotateX(-Math.PI / 2);
+    g.translate(0, 0, 15);
     const p = g.attributes.position, hs = new Float32Array(p.count), col = [], c = new THREE.Color();
     let gseed = 13; const grnd = () => (gseed = gseed * 48271 % 2147483647) / 2147483647;
     for (let i = 0; i < p.count; i++) {
@@ -1613,7 +1614,7 @@ export function buildWorld({ scene, DESK, wind, sway }) {
   };
   land_(new THREE.PlaneGeometry(90, 175, 56, 110).rotateX(-Math.PI / 2).translate(-144, 0, 232.5), 57);
   {
-    land_(new THREE.PlaneGeometry(900, 770, 120, 100).rotateX(-Math.PI / 2), 121, (x, z) => Math.max(Math.min(190 - Math.abs(x), 145 - Math.abs(z)), Math.min(x + 189, -99 - x, z - 145, 320 - z)));
+    land_(new THREE.PlaneGeometry(900, 770, 120, 100).rotateX(-Math.PI / 2), 121, (x, z) => Math.max(Math.min(190 - Math.abs(x), 145 + z, 175 - z), Math.min(x + 189, -99 - x, z - 175, 320 - z)));
     plantOuterPines();
   }
 
@@ -1807,14 +1808,14 @@ export function buildWorld({ scene, DESK, wind, sway }) {
     /* dumbbell roundabouts at both exits */
     for (const xi of EXITS) {
       for (const d of [1, -1]) {
-        const rz = hwAt(xi).z - d * 16;
+        const rz = hwAt(xi).z - d * 15;
         const discR = (r, lift, c) => { const g = new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2); put(g, c, xi, 2.0 + lift, rz, 0, B); };
-        discR(8.4, 0.05, 0x9d9a90);
-        discR(7.2, 0.12, 0x3d4044);
-        discR(3.3, 0.14, 0xd8d4c6);
-        discR(3.0, 0.17, 0x64793d);
-        cyl(0.25, 0.35, 1.2, 0x6b4a34, xi, 2.15, rz, 6);
-        put(new THREE.IcosahedronGeometry(1.1, 1), 0x5c8a40, xi, 3.8, rz, 0, B);
+        discR(7.8, 0.08, 0x9d9a90);
+        discR(6.6, 0.14, 0x3d4044);
+        discR(2.9, 0.16, 0xd8d4c6);
+        discR(2.6, 0.19, 0x64793d);
+        cyl(0.22, 0.32, 1.1, 0x6b4a34, xi, 2.18, rz, 6);
+        put(new THREE.IcosahedronGeometry(1.0, 1), 0x5c8a40, xi, 3.6, rz, 0, B);
       }
     }
 

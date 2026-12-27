@@ -195,7 +195,7 @@ export function land(x, z) {
   }
   const n = Math.sin(x * 0.31 + z * 0.17) * Math.cos(z * 0.29 - x * 0.11) + 0.5 * Math.sin(x * 0.83 - z * 0.71) + 0.3 * Math.sin(x * 1.7 + z * 1.3);
   if (h > 2.6) h = Math.max(1.9, h + n * Math.min(1, (h - 2.6) / 6) * 2.2);
-  const out = Math.max(Math.abs(x) - 192, Math.abs(z) - 147);
+  const out = Math.max(Math.abs(x) - 192, -z - 147, z - 175);
   if (out > 0) {
     const gap = Math.min(clamp((segDist(x, z, river) - 14) / 40), clamp((segDist(x, z, rail) - 6) / 30));
     h = Math.max(h, 1.9 + clamp(out / 90) * gap * (24 + 9 * Math.sin(x * 0.045 + z * 0.02) * Math.cos(z * 0.05) + 3 * n));
@@ -379,9 +379,9 @@ export function HD(x, z) {
 }
 
 /* ---------- the highway: tunnel to tunnel, with two roundabout interchanges ---------- */
-export const HZ = 142, EXITS = [0, 135], RIVX = -103, PORTAL = 221;
+export const HZ = 134, EXITS = [0, 135], RIVX = -103, PORTAL = 221;
 export const hwLine = (() => {
-  const c = spline([[-262, 142], [-222, 142], [-170, 142], [-120, 141], [-60, 143.5], [0, 142], [65, 140.5], [135, 142], [185, 142.5], [222, 142], [262, 142]], 24);
+  const c = spline([[-262, 134], [-222, 134], [-170, 134], [-120, 133], [-60, 135.5], [0, 134], [65, 132.5], [135, 134], [185, 134.5], [222, 134], [262, 134]], 24);
   const out = [];
   const rise = (x, at, full, run) => { const t = clamp((full + run - Math.abs(x - at)) / run); return t * t * (3 - 2 * t); };
   for (let x = -PORTAL - 2, i = 0; x <= PORTAL + 2; x += 2) {
@@ -399,7 +399,7 @@ for (const xi of EXITS) {
   for (const d of [1, -1]) {
     for (const kind of ['off', 'on']) {
       const s = (kind === 'off' ? -1 : 1) * d;
-      const q = [[82, 4.4], [70, 6.0], [56, 7.2], [40, 10.2], [24, 13.8], [10, 15.6], [0, 16]].map(([a, b]) => {
+      const q = [[54, 4.4], [46, 5.8], [36, 7.2], [25, 10.2], [14, 13.4], [6, 14.7], [0, 15]].map(([a, b]) => {
         const x = xi + s * a;
         return [x, hwAt(x).z - d * b];
       });
@@ -430,17 +430,17 @@ function buildHw() {
   for (const sl of SLIPS) for (let i = 1; i < sl.l.length; i++) add({ x: sl.l[i - 1][0], z: sl.l[i - 1][1], y: 2 }, { x: sl.l[i][0], z: sl.l[i][1], y: 2 }, 3.0);
   for (const l of [roadSrc[PAVED - 2], roadSrc[PAVED - 1]]) for (let i = 1; i < l.length; i++) add({ x: l[i - 1][0], z: l[i - 1][1], y: 2 }, { x: l[i][0], z: l[i][1], y: 2 }, 3.8);
   for (const xi of EXITS) for (const d of [1, -1]) {
-    const rz = hwAt(xi).z - d * 16;
-    add({ x: xi - 2, z: rz, y: 2 }, { x: xi + 2, z: rz, y: 2 }, 8.5);
+    const rz = hwAt(xi).z - d * 15;
+    add({ x: xi - 2, z: rz, y: 2 }, { x: xi + 2, z: rz, y: 2 }, 9.5);
   }
   return g;
 }
 
 export const hwClear = (x, z, m) => {
-  if (z < HZ - 34 - m || z > HZ + 34 + m) return false;
+  if (z < HZ - 32 - m || z > HZ + 32 + m) return false;
   const a = hwAt(x);
   if (Math.abs(x) < PORTAL && Math.abs(z - a.z) < 7 + m) return true;
-  return SLIPS.some(sl => Math.abs(x - sl.xi) < 84 + m && segDist(x, z, sl.l) < 2.2 + m);
+  return SLIPS.some(sl => Math.abs(x - sl.xi) < 58 + m && segDist(x, z, sl.l) < 2.2 + m);
 };
 
 export function H(x, z) {
