@@ -1780,10 +1780,12 @@ function tune(now){wind.value=now*.001;
  {const f=mode=='walk'?me:ctl.target,d=cam.position.distanceTo(ctl.target),size=mode=='walk'?60:d<80?70:d<150?115:210;
   if(size!=shadeSize||Math.hypot(f.x-shade.x,f.z-shade.z)>size*.25){shadeSize=size;shade.set(size<210?f.x:0,0,size<210?f.z:0);sun.target.position.copy(shade);Object.assign(sun.shadow.camera,{left:-size,right:size,top:size,bottom:-size});sun.shadow.camera.updateProjectionMatrix();shadowAt=-9}}
 if(Math.abs(clock-shadowAt)>.1||Math.abs(wet-shadowWet)>.05){shadowAt=clock;shadowWet=wet;renderer.shadowMap.needsUpdate=true}
+ if(window.__dbg?.freeze)return;
  if(++frames<60)return;const fps=frames*1000/(now-since);frames=0;since=now;
  /* still slow at low resolution: drop the reflections */
  if(fps<27&&pr<=1.01){if(++slowFor>=3)reflOn=false}else slowFor=0;
  const want=fps<34?Math.max(.8,pr-.2):fps>55?Math.min(maxPR,pr+.1):pr;if(want!=pr){pr=want;renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight)}}
+if(location.search.includes('debug'))window.__dbg={renderer,scene,cam,sun,greenery,mirrors,halos,set refl(v){reflOn=v},set res(v){pr=v;renderer.setPixelRatio(v);renderer.setSize(innerWidth,innerHeight)},freeze:false,get pr(){return pr}};
 let last=performance.now();
 renderer.setAnimationLoop(now=>{tune(now);step(Math.max(0,Math.min(.05,(now-last)/1000)),now);last=now});
 $('status').style.display='none';
