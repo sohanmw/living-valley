@@ -493,6 +493,7 @@ export function buildTrainSystem({ scene, brush, part, cube, lam, dark, semaphor
     train,
     goodsLoco,
     machines,
-    runTrain
+    runTrain,
+    get isStopped() { return run.stop > 0; }
   };
 }

@@ -127,9 +127,10 @@ const state = {
   eye: 2,
   mode: 'fly',
   follow: null,
-  showNames: false,
+  showNames: true,
   paused: false,
   clock: 8,
+  speed: 1,
   weather: 0,
   sel: null,
   yaw: Math.PI,
@@ -139,8 +140,10 @@ const state = {
 };
 
 const hud = createHud({
-  renderer, cam, ctl, DESK, nodes, folk: folkSys.folk,
+  renderer, scene, cam, ctl, DESK, nodes, boxes: world.boxes,
+  folk: folkSys.folk, cars: trafficSys.cars, memory: folkSys.memory,
   getActivityLabel: folkSys.getActivityLabel,
+  waterSys, bloom, trainSys,
   getState: () => state,
   setState: patch => Object.assign(state, patch)
 });
@@ -165,11 +168,11 @@ const walkable = (x, z) => {
 };
 
 const tmp2 = new V();
-let dirTick = 0;
 
 function step(dt, now, quiet) {
+  const simDt = dt * state.speed;
   if (!state.paused) {
-    state.clock = (state.clock + dt / 25) % 24;
+    state.clock = (state.clock + simDt / 25) % 24;
     $('time').value = state.clock;
 
     folkGrid.clear();
@@ -181,8 +184,8 @@ function step(dt, now, quiet) {
       if (!c.trip && c.mesh.visible) carGrid.insertPoint(c, c.mesh.position.x, c.mesh.position.z);
     }
 
-    folkSys.stepFolk(dt, state.clock, state.weather, folkGrid, carGrid);
-    trafficSys.stepTraffic(dt, state.mode, state.me, folkGrid, carGrid);
+    folkSys.stepFolk(simDt, state.clock, state.weather, folkGrid, carGrid);
+    trafficSys.stepTraffic(simDt, state.mode, state.me, folkGrid, carGrid);
     trainSys.machines(now, state.clock);
     trainSys.runTrain(now);
     waterSys.cascade(now);
@@ -234,26 +237,17 @@ function step(dt, now, quiet) {
     ctl.update();
   }
 
-  if (state.sel) {
-    const doing = folkSys.getActivityLabel(state.sel);
-    const met = folkSys.memory[state.sel.name];
-    hud.card(
-      state.sel.name + ', ' + state.sel.job,
-      doing + '. Works ' + hud.fmt(state.sel.start) + ' to ' + hud.fmt(state.sel.end) + '.' +
-      (met ? ' You have said hello ' + met + (met === 1 ? ' time.' : ' times.') : '')
-    );
-  }
+  if (state.sel) hud.personCard(state.sel);
 
   pin.visible = !!state.sel;
   if (state.sel) pin.position.set(state.sel.x, roadY(state.sel.x, state.sel.z) + 4 + Math.sin(now * 0.005) * 0.3, state.sel.z);
-  $('clock').textContent = 'Living Valley · ' + hud.fmt(state.clock);
-  if (dirTick++ % 30 === 0) hud.renderDirectory();
+  hud.uiFrame(dt);
 
   if (quiet) return;
   waterSys.reflect();
   bloom.render(state.clock);
   folkSys.updateBubbles(dt, state.paused, cam, hud.toScreen, tmp2);
-  hud.updateMarks(state.showNames);
+  hud.placePins();
 }
 
 window.claude?.hot?.snapshot(() => ({ clock: state.clock }));
