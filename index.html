@@ -982,12 +982,15 @@ const mirror=(y,box)=>{const u={tRefl:{value:null},uRM:{value:new THREE.Matrix4(
 const mirrors=[mirror(.15),mirror(7,new THREE.Box3(new THREE.Vector3(lakeBox[0][0],6.5,lakeBox[1][0]),new THREE.Vector3(lakeBox[0][1],7.5,lakeBox[1][1])))];
 const vcam=new THREE.PerspectiveCamera(),frus=new THREE.Frustum(),pv=new THREE.Matrix4(),rsize=new THREE.Vector2();
 let reflOn=true,turn=0;
+/* on a computer the reflection is redrawn every other frame, without the small things */
+let smallThings=null,reflTick=0;
 function reflect(){
  if(!reflOn){mirrors.forEach(m=>m.u.uHas.value=0);return}
  cam.updateMatrixWorld();frus.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  const eye=cam.position,seen=mirrors.filter(m=>eye.y>m.y+.2&&(!m.box||frus.intersectsBox(m.box)));
  mirrors.forEach(m=>{if(!seen.includes(m)){m.u.uHas.value=0;m.ready=false}});
  if(!seen.length)return;
+ if(DESK&&reflTick++%2&&seen.every(m=>m.ready)){seen.forEach(m=>m.u.uHas.value=1);return}
  /* one surface per frame; a new one is drawn at once */
  const m=seen.find(m=>!m.ready)||seen[turn++%seen.length];
  renderer.getDrawingBufferSize(rsize);const w=Math.max(64,rsize.x*(DESK?.55:.42)|0),h=Math.max(64,rsize.y*(DESK?.55:.42)|0);if(m.rt.width!==w||m.rt.height!==h)m.rt.setSize(w,h);
@@ -998,7 +1001,8 @@ function reflect(){
  /* cut off everything under the water */
  const pl=new THREE.Plane(new THREE.Vector3(0,1,0),-(m.y+.04)).applyMatrix4(vcam.matrixWorldInverse),c=new THREE.Vector4(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant),e=vcam.projectionMatrix.elements,q=new THREE.Vector4((Math.sign(c.x)+e[8])/e[0],(Math.sign(c.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
  c.multiplyScalar(2/c.dot(q));e[2]=c.x;e[6]=c.y;e[10]=c.z+1;e[14]=c.w;
- const hide=[water,lakeWater,rain,...greenery].filter(o=>o.visible);hide.forEach(o=>o.visible=false);
+ if(DESK&&!smallThings){smallThings=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh){o.geometry.boundingSphere||o.geometry.computeBoundingSphere();if(o.geometry.boundingSphere.radius<6)smallThings.push(o)}})}
+ const hide=[water,lakeWater,rain,...greenery,...(smallThings||[])].filter(o=>o&&o.visible);hide.forEach(o=>o.visible=false);
  renderer.setRenderTarget(m.rt);renderer.clear();renderer.render(scene,vcam);renderer.setRenderTarget(null);
  hide.forEach(o=>o.visible=true);m.ready=true;m.u.uHas.value=1;}
 const water=new THREE.Mesh(new THREE.PlaneGeometry(900,770,2,2).rotateX(-Math.PI/2),mirrors[0].mat);water.position.y=.15;scene.add(water);
@@ -1783,8 +1787,8 @@ if(Math.abs(clock-shadowAt)>.1||Math.abs(wet-shadowWet)>.05){shadowAt=clock;shad
  if(window.__dbg?.freeze)return;
  if(++frames<60)return;const fps=frames*1000/(now-since);frames=0;since=now;
  /* still slow at low resolution: drop the reflections */
- if(fps<27&&pr<=1.01){if(++slowFor>=3)reflOn=false}else slowFor=0;
- const want=fps<34?Math.max(.8,pr-.2):fps>55?Math.min(maxPR,pr+.1):pr;if(want!=pr){pr=want;renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight)}}
+ if(fps<(DESK?40:27)&&pr<=(DESK?1.26:1.01)){if(++slowFor>=3)reflOn=false}else slowFor=0;
+ const want=fps<(DESK?50:34)?Math.max(DESK?Math.min(1.25,maxPR):.8,pr-.2):fps>55?Math.min(maxPR,pr+.1):pr;if(want!=pr){pr=want;renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight)}}
 if(location.search.includes('debug'))window.__dbg={renderer,scene,cam,sun,greenery,mirrors,halos,set refl(v){reflOn=v},set res(v){pr=v;renderer.setPixelRatio(v);renderer.setSize(innerWidth,innerHeight)},freeze:false,get pr(){return pr}};
 let last=performance.now();
 renderer.setAnimationLoop(now=>{tune(now);step(Math.max(0,Math.min(.05,(now-last)/1000)),now);last=now});
