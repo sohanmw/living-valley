@@ -101,22 +101,22 @@ export const PLACES = {
 };
 
 export const WHO = [
-  ['Nimal', 'clock repairer', 'the market street'],
-  ['Amara', 'museum guide', 'the old monastery'],
+  ['Arthur', 'clock repairer', 'the market street'],
+  ['Clara', 'museum guide', 'the old monastery'],
   ['Theo', 'radio host', 'the radio station'],
-  ['Kavya', 'dam engineer', 'the dam'],
+  ['Rachel', 'dam engineer', 'the dam'],
   ['Marcus', 'crane operator', 'the factory yard'],
-  ['Ines', 'farmer', 'the north farm'],
-  ['Ruwan', 'beekeeper', 'the south fields'],
+  ['Hannah', 'farmer', 'the north farm'],
+  ['George', 'beekeeper', 'the south fields'],
   ['Elena', 'ranger', 'the ranger camp'],
   ['Sam', 'archaeologist', 'the castle ruins'],
-  ['Priya', 'baker', 'the town square'],
+  ['Charlotte', 'baker', 'the town square'],
   ['Jonas', 'ferry historian', 'the river bridge'],
-  ['Leila', 'teacher', 'the town square'],
+  ['Emily', 'teacher', 'the town square'],
   ['Oscar', 'machinist', 'the factory yard'],
   ['Maya', 'photographer', 'the river bridge'],
-  ['Arjun', 'postman', 'the market street'],
-  ['Hana', 'florist', 'the market street'],
+  ['Oliver', 'postman', 'the market street'],
+  ['Grace', 'florist', 'the market street'],
   ['Victor', 'night watchman', 'the dam'],
   ['Sofia', 'doctor', 'the town square']
 ];
