@@ -80,7 +80,7 @@ const roadSrc=[
  '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103','990,610 1060,660 1140,720 1200,800 1240,860 1264,920 1264,991 1264,1103',
  '390,740 420,770 480,790',
  /* country tracks */
- '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 740,930 800,960 900,945 1000,950 1060,990 1140,1000','1000,950 990,850 1030,800 1130,780 1200,760 1270,790 1310,830','1200,630 1202,700 1200,760','1310,830 1400,800 1400,650 1350,590',
+ '480,790 570,790 650,745 690,750 770,725','690,750 640,800 660,860 670,900','670,900 620,940 520,950 440,1010','670,900 724,930','1264,920 1285,875 1310,830','1310,830 1400,800 1400,650 1350,590',
  '480,790 440,830 390,870 300,900 200,960 130,1000',
  '960,180 900,110 820,70 700,60 640,90 610,140 570,190 530,240','570,190 480,200 400,190 330,160 270,150 215,140','640,90 720,130 770,140 850,150 910,225',
  '330,450 250,400 200,330 140,270 60,275 50,330 90,360 40,460 40,520 100,600','250,400 235,470 200,512 180,515',
@@ -120,6 +120,9 @@ const STN={x0:150,x1:179,z0:-14,z1:24},inStation=(x,z,m=0)=>x>STN.x0-m&&x<STN.x1
 /* the rocky hill beside the avenue, cut level for the lorry depot */
 const HUB={x0:X(1220),x1:X(1334),z0:Z(650),z1:Z(736)},inHub=(x,z,m=0)=>x>HUB.x0-m&&x<HUB.x1+m&&z>HUB.z0-m&&z<HUB.z1+m;
 const YARD={x0:X(964),x1:X(1046),z0:Z(668),z1:Z(778)},inYard=(x,z,m=0)=>x>YARD.x0-m&&x<YARD.x1+m&&z>YARD.z0-m&&z<YARD.z1+m;
+const EST=pts('975,625 1336,625 1336,742 1245,752 1222,848 1222,980 1064,980 1064,848 975,785'),estRing=[...EST,EST[0]];
+const inPoly=(x,z,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[ax,az]=P[i],[bx,bz]=P[j];if(az>z!=bz>z&&x<ax+(bx-ax)*(z-az)/(bz-az))c=!c}return c};
+const inEstate=(x,z,m=0)=>x>50&&(inPoly(x,z,EST)||(m>0&&segDist(x,z,estRing)<m));
 const DEPOT={x0:X(1068),x1:X(1218),z0:Z(848),z1:Z(978)},inDepot=(x,z,m=0)=>x>DEPOT.x0-m&&x<DEPOT.x1+m&&z>DEPOT.z0-m&&z<DEPOT.z1+m;
 /* terrain */
 const peaks=[[90,60,190,30],[220,130,150,24],[300,230,110,14],[20,330,90,13],[295,350,70,10],[175,450,120,9,.55],[960,40,110,18],[1100,70,120,15],[1390,130,160,24],[1330,40,110,18],[560,180,50,6],[915,290,65,9],[1240,255,75,10],[1340,640,70,10],[1150,860,170,13],[1300,820,100,11,.5],[1130,950,120,11],[140,940,70,7],[920,710,50,4],[30,120,110,20]].map(p=>[X(p[0]),Z(p[1]),p[2]/4,p[3],p[4]||.15]);
@@ -219,6 +222,7 @@ function H0(x,z){
  {const q=Math.hypot(Math.max(0,STN.x0-x,x-STN.x1),Math.max(0,STN.z0-z,z-STN.z1));if(q<7)h+=(1.9-h)*clamp((7-q)/5)}
  {const q=Math.hypot(Math.max(0,DEPOT.x0-x,x-DEPOT.x1),Math.max(0,DEPOT.z0-z,z-DEPOT.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
  {const q=Math.hypot(Math.max(0,HUB.x0-x,x-HUB.x1),Math.max(0,HUB.z0-z,z-HUB.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
+ if(x>50&&x<165&&z>10&&z<120){if(inEstate(x,z))h=1.9;else{const q=segDist(x,z,estRing);if(q<6)h+=(1.9-h)*clamp((6-q)/5)}}
  {const q=Math.hypot(Math.max(0,YARD.x0-x,x-YARD.x1),Math.max(0,YARD.z0-z,z-YARD.z1));if(q<9)h+=(1.9-h)*clamp((9-q)/8)}
  /* the lake bed slopes away from a ragged shore */
  if(lake(x,z))return Math.max(-2,6.7-segDist(x,z,bank)*.75+Math.sin(x*.9)*Math.cos(z*.7)*.25);
@@ -272,6 +276,7 @@ function groundColor(c,x,z,h){
   if(lake(x,z)){const d=7-h;c.set(d<.7?0xa8956c:d<2.6?0x7d7052:0x424a3a)}
   else{const e=nearLake(x,z)?segDist(x,z,bank):99;if(e<2.4)c.set(e<.9?0x6f6450:0xaba48f)}
   if(x>X(985)&&x<X(1385)&&z>Z(320)&&z<Z(625))c.set(0x8d8b83);
+  if(inEstate(x,z))c.set(0x969288);
   if(x>X(400)&&x<X(880)&&z>Z(250)&&z<Z(660)&&h<2.2&&h>1.6)c.set(0x8f9079);
   if(x>X(590)&&x<X(770)&&z>Z(840)&&z<Z(940))c.set(0xa98f66);
   {const r=damNear(x,z);if(r&&!r.deck&&r.d<9&&!lake(x,z)&&h>1.6)c.set(r.d<3.6?0x97927f:r.d<7?0x64793d:c.getHex())}
@@ -298,7 +303,7 @@ function ribbon(line,w,c,lift=0,bridge=false){const line0=line;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();put(g,c,0,0,0);
 }
 roadSrc.forEach((l,i)=>{if(i>=PAVED&&l!==damPts)ribbon(l,1.9,0xc2a679,.01,true)});
-const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||(x>135&&trackDist(x,z)<d+1.2)||inStation(x,z,d)||inDepot(x,z,d)||inHub(x,z,d)||inYard(x,z,d)||hwClear(x,z,d);
+const nearRoad=(x,z,d)=>roadSrc.some(l=>segDist(x,z,l)<(l===damPts&&d>2?d+2.2:d))||segDist(x,z,rail)<d+1.2||(x>135&&trackDist(x,z)<d+1.2)||inStation(x,z,d)||inDepot(x,z,d)||inHub(x,z,d)||inYard(x,z,d)||inEstate(x,z,d)||hwClear(x,z,d);
 const taken=[];const free=(x,z,r)=>!taken.some(t=>Math.hypot(x-t[0],z-t[1])<r+t[2]);
 /* every solid thing records its footprint so nothing is built through anything else */
 const boxes=[],props=[],doors=[],signs=[];
@@ -574,7 +579,7 @@ for(let a=40;a<390;a+=34)for(let b=585;b<870;b+=33){
 const farm=(a,b,w,d,h,wall,roof,flat)=>{const t=place(X(a),Z(b),w+1,d+1,0,{street:3.2,track:1.8,slope:1,gap:.8},40);if(t){boxes.pop;building(t.x,t.z,w,d,h,wall,roof,0,flat)}};
 for(const[a,b,w,d]of fields){const x=X(a),z=Z(b);for(let i=0;i<3;i++){const px=x+(i-1)*w*.27,pz=z+(rnd()-.5)*d*.6;box(1.6,1.1,1.3,0xdcc374,px,H(px,pz)-.05,pz,rnd()*3)}taken.push([x,z,Math.min(w,d)*.5])}
 farm(915,102,10,7,4,0xa23b2e,0x6d2a24);{const t=place(X(855),Z(75),4,4,0,{gap:.8},40);if(t){claim(t.x,t.z,4,4,0,'silo');cyl(2,2,11,0xc5c8ca,t.x,1.8,t.z)}}farm(770,140,9,6,3,0xddd5c0,0x8c8982,true);
-for(const[a,b,w,d]of[[660,848,9,5],[630,840,4,5],[625,895,11,8],[680,925,10,5],[735,853,7,4],[1050,695,4,5],[1088,688,7,5],[1085,720,9,5],[1130,727,10,6],[745,150,6,4],[830,65,5,4]])
+for(const[a,b,w,d]of[[660,848,9,5],[630,840,4,5],[625,895,11,8],[680,925,10,5],[735,853,7,4],[745,150,6,4],[830,65,5,4]])
  farm(a,b,w,d,3.2,0xbdb49c,a==625?0x55704c:0x77736a,a!=625);
 
 /* the industry district: food park, timber yard, workers' hub and lorry depot.
@@ -604,7 +609,7 @@ for(const[a,b,w,d]of[[660,848,9,5],[630,840,4,5],[625,895,11,8],[680,925,10,5],[
  /* timber: sawmill, log stacks, sawn planks and a furniture works */
  const logs=(x,z,rows,len)=>{const y=H(x,z);for(let r=0;r<rows;r++)for(let i=0;i<rows-r;i++){const g=new THREE.CylinderGeometry(.34,.34,len,8).rotateX(Math.PI/2),px=x+(i-(rows-r-1)/2)*.7;put(g,(i+r)%2?0x7a5434:0x8a6240,px,y+.34+r*.6,z);for(const k of[-1,1])put(new THREE.CircleGeometry(.29,8).rotateY(k<0?Math.PI:0),0xd8b57e,px,y+.34+r*.6,z+k*(len/2+.01))}};
  /* the yard itself: sawdust ground, a rail fence and a gate on the lane */
- {const{x0,x1,z0,z1}=YARD;box(x1-x0,.04,z1-z0,0xb29a70,(x0+x1)/2,1.9,(z0+z1)/2);
+ {const{x0,x1,z0,z1}=YARD;box(x1-x0,.04,z1-z0,0xa47c4e,(x0+x1)/2,1.9,(z0+z1)/2);
   const rail_=(ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/2.4),ry=Math.atan2(bx-ax,bz-az);for(let k=0;k<=n;k++)box(.18,1.1,.18,0x6b4a34,ax+(bx-ax)*k/n,1.9,az+(bz-az)*k/n);for(const h of[.5,.9])box(.08,.12,L,0x8a6240,(ax+bx)/2,1.9+h,(az+bz)/2,ry)};
   rail_(x0,z0,x1,z0);rail_(x0,z1,x1,z1);rail_(x0,z0,x0,z1);rail_(x1,z0,x1,38.2);rail_(x1,42.4,x1,z1);
   for(const i of[x0,x1])for(const k of[z0,z1])taken.push([i,k,4]);for(let i=x0;i<x1;i+=6)for(let k=z0;k<z1;k+=6)taken.push([i+3,k+3,4.5]);
@@ -669,6 +674,76 @@ for(const[a,b,w,d]of[[660,848,9,5],[630,840,4,5],[625,895,11,8],[680,925,10,5],[
   name('LORRY DEPOT  &  REPAIRS',wx,5.55,wz-3.55,9,'#ffe9a8','#23272c');scene.children.at(-1).rotation.y=Math.PI;
   hall(114.5,103,7,6,3.4,0xd6c9ae,0x4a5c6a,1.4);
   box(5.5,.25,3.2,0xc8322a,112,5,80.5);for(const i of[-2.4,2.4])box(.2,3.1,.2,DK,112+i,y,80.5);for(const i of[-1,1]){box(.6,1.3,.45,0xd8d4c6,112+i,y,80.5);box(.45,.3,.47,0xc8322a,112+i,y+.85,80.5)}}
+ /* ---- what makes it a working estate ---- */
+ let q=19;const die=()=>(q=q*48271%2147483647)/2147483647,one=a=>a[die()*a.length|0];
+ const north=(x,z)=>x>X(985)&&x<X(1385)&&z>Z(322)&&z<Z(625),inside=(x,z)=>north(x,z)||inEstate(x,z);
+ const clear=(x,z,w,d)=>!fault({x,z,w,d,ry:0},{street:3.3,track:1.6,slope:.7,gap:.35});
+ const take=(x,z,w,d)=>{claim(x,z,w,d,0,'prop');taken.push([x,z,Math.max(w,d)*.6])};
+ const Y=1.9,flatBox=(x,z,w,d,c,y=.045)=>box(w,.012,d,c,x,Y+y,z);
+ const car=(x,z,c)=>{box(1.5,.5,2.9,c,x,Y+.3,z);box(1.38,.48,1.45,0x26323e,x,Y+.8,z-.2);box(1.42,.1,1.2,c,x,Y+1.28,z-.2);for(const i of[-.72,.72])for(const k of[-.95,.95])box(.22,.46,.55,0x15171a,x+i,Y+.04,z+k)};
+ const worker=(x,z)=>{box(.34,.6,.24,0x2c3a55,x,Y,z);box(.46,.62,.3,one([0xf28a18,0xd8e021]),x,Y+.6,z);put(new THREE.SphereGeometry(.17,7,5),0xb98a66,x,Y+1.38,z);put(new THREE.SphereGeometry(.2,8,4,0,6.3,0,1.7),one([0xf2c318,0xf4f4ee]),x,Y+1.44,z)};
+ const pallets=(x,z)=>{for(const[i,k]of[[-1.1,-1],[1,-1],[-1,1],[1.1,1.1]]){const n=1+die()*3|0;for(let j=0;j<n;j++){box(1.5,.14,1.3,0x8a6a42,x+i,Y+j*.72,z+k);box(1.35,.55,1.15,one([0xb89566,0xcfd3d6,0x9db3c4,0xc7a57a]),x+i,Y+.14+j*.72,z+k)}}};
+ const drums=(x,z)=>{for(let i=0;i<4;i++)for(let k=0;k<3;k++)if(die()<.85)cyl(.38,.38,1,one([0x2f6f9f,0x2f6f9f,0xb0412f,0x55606b]),x-1.35+i*.9,Y,z-.9+k*.9,9)};
+ const skip=(x,z)=>{const c=one([0xc9741f,0x3c6e4a,0x8c2f2a]);box(3.4,1.1,2,c,x,Y,z);box(3.6,.16,2.2,0x33383f,x,Y+1.1,z);for(let i=0;i<7;i++)put(new THREE.DodecahedronGeometry(.3+die()*.25),one([0x7a6a5a,0x9a958c,0x6b5340]),x-1.2+die()*2.4,Y+1.2,z-.5+die())};
+ const pile=(x,z,c)=>{put(new THREE.ConeGeometry(2.1,1.8,13),c,x,Y+.9,z);put(new THREE.ConeGeometry(1.2,1.1,11),c,x+1.3,Y+.55,z+1)};
+ const coils=(x,z)=>{for(let i=0;i<3;i++)for(let k=0;k<3;k++){put(new THREE.TorusGeometry(.5,.26,8,12),one([0x8d959c,0x8d959c,0xb06a45]),x-1.4+i*1.4,Y+.75,z-1.4+k*1.4,Math.PI/2)}};
+ const lorryAt=(x,z,cab,load)=>{box(1.9,.3,5.6,DK,x,Y+.45,z);box(2,1.5,1.5,cab,x,Y+.75,z+2.3);box(1.7,.6,.08,0x20303c,x,Y+1.45,z+3.06);box(2.05,1.55,3.8,load,x,Y+.75,z-.7);for(const k of[2.3,-1.2,-2.3])for(const i of[-.9,.9])put(new THREE.CylinderGeometry(.45,.45,.32,10).rotateZ(Math.PI/2),0x17191c,x+i,Y+.45,z+k)};
+ /* lorries backed up to the loading doors, roof lights and vents on the warehouses */
+ for(const{a,x,z,w,d,h}of heavy){if(a==1250||a==1225)continue;const wh=Math.min(h,4.4),fz=z+d/2+3.4;
+  if(w>4&&clear(x,fz,2.4,6)){box(2.05,1.55,.1,0x1c1f22,x,Y+.75,fz-2.66);lorryAt(x,fz,one([0x9c2f27,0x2d4a73,0x3f7a4a,0xd9a520]),one([0xd9d6cc,0xb4513a,0x6f7f52]));take(x,fz,2.4,6)}
+  for(let v=-d/2+2;v<d/2-1;v+=3.6){cyl(.35,.35,.5,0x9aa0a4,x,Y+wh+(w>9?2.4:1.7),z+v,9);cyl(.55,.3,.3,0x6b7077,x,Y+wh+(w>9?2.9:2.2),z+v,9)}}
+ /* entrance arches over the two ways in */
+ for(const[px,pz,dx,dz]of[[1012,626,50,35],[1128,324,30,38]]){const[x,z]=[X(px),Z(pz)],l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,ry=Math.atan2(ux,uz);
+  for(const k of[-4,4])box(.55,5.6,.55,0x2d3d4f,x-uz*k,Y,z+ux*k);box(8.6,1.25,.3,0x2d4a73,x,Y+5.2,z,ry);
+  for(const side of[-1,1]){name('VALLEY INDUSTRIAL ESTATE',x+ux*.18*side,Y+5.83,z+uz*.18*side,8,'#f4efe0','#2d4a73');scene.children.at(-1).rotation.y=side>0?ry:ry+Math.PI}}
+ /* security fence round the southern half, open wherever a road comes through */
+ {const pos=[],uv=[];for(let i=1;i<estRing.length;i++){const[ax,az]=estRing[i-1],[bx,bz]=estRing[i],L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/2.4),ry=Math.atan2(bx-ax,bz-az);if(Math.abs(az-Z(625))<1&&Math.abs(bz-Z(625))<1)continue;
+   for(let k=0;k<n;k++){const x0=ax+(bx-ax)*k/n,z0=az+(bz-az)*k/n,x1=ax+(bx-ax)*(k+1)/n,z1=az+(bz-az)*(k+1)/n,mx=(x0+x1)/2,mz=(z0+z1)/2;if(roadSrc.some((l,r)=>r<PAVED&&segDist(mx,mz,l)<4.2))continue;
+    box(.14,2.2,.14,0x59616a,x0,Y,z0);box(.07,.09,L/n,0x6b747d,mx,Y+2.05,mz,ry);
+    for(const[px,pz,py,u,v]of[[x0,z0,0,0,0],[x1,z1,0,1,0],[x1,z1,2,1,1],[x0,z0,0,0,0],[x1,z1,2,1,1],[x0,z0,2,0,1]]){pos.push(px,Y+py,pz);uv.push(u*L/n/2.4,v)}}}
+  const t=brush(64,64,(c,W,Ht)=>{c.strokeStyle='#aeb6bd';c.lineWidth=2;for(let i=-64;i<128;i+=12){c.beginPath();c.moveTo(i,0);c.lineTo(i+64,64);c.moveTo(i+64,0);c.lineTo(i,64);c.stroke()}}),g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.25,side:THREE.DoubleSide})))}
+ /* street lights along every road through the estate */
+ {const done=[];for(let r=0;r<PAVED;r++){const l=roadSrc[r];let next=3,side=1;for(let i=1;i<l.length;i++){const[ax,az]=l[i-1],[bx,bz]=l[i],L=Math.hypot(bx-ax,bz-az)||1;
+   while(next<L){const t=next/L,nx=-(bz-az)/L,nz=(bx-ax)/L,x=ax+(bx-ax)*t+nx*3.4*side,z=az+(bz-az)*t+nz*3.4*side;next+=15;side=-side;
+    if(!inside(x,z)||done.some(o=>Math.hypot(o[0]-x,o[1]-z)<9)||!clear(x,z,.5,.5)||roadSrc.some((m,k)=>k<PAVED&&segDist(x,z,m)<3.1))continue;done.push([x,z]);take(x,z,.6,.6);
+    cyl(.1,.15,6,0x50565d,x,Y,z,6);box(.1,.1,1.5,0x50565d,x-nx*side*-.65,Y+5.9,z-nz*side*-.65,Math.atan2(nx,nz));const hx=x+nx*side*1.3,hz=z+nz*side*1.3;box(.55,.22,.55,0xfff2c4,hx,Y+5.75,hz,0,glass);lampGlow.push([hx,Y+.3,hz])}next-=L}}}
+ /* more works on the southern half */
+ const works=(a,b,w,d,draw)=>{for(const k of[1,.85,.72,.6]){const t=place(X(a),Z(b),w*k,d*k,0,{street:3.3,track:1.6,slope:.8,gap:.6},18);if(t){take(t.x,t.z,t.w,t.d);draw(t.x,t.z,t.w,t.d);return}}};
+ /* garment factory with a saw-tooth roof that lets in the north light */
+ works(1150,668,16,10,(x,z,w,d)=>{box(w,3.6,d,0xd8d3c4,x,Y,z);const n=4,bay=d/n;for(let i=0;i<n;i++){const z0=z-d/2+i*bay,sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(bay,0);sh.lineTo(0,1.5);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false});g.rotateY(-Math.PI/2);g.translate(w/2,0,0);put(g,0x7d8a94,x,Y+3.6,z0);box(w-.6,1.1,.08,0xbfe0ee,x,Y+3.75,z0-.03,0,glass)}
+  for(let u=-w/2+1.2;u<w/2-.8;u+=1.8)box(1,1.1,.1,0xf6e2a8,x+u,Y+1.5,z+d/2+.05,0,glass);box(1.8,2.3,.14,DK,x-w/2+1.6,Y,z+d/2+.1);name('LANKA APPAREL',x+1,Y+3,z+d/2+.2,6,'#f4efe0','#5b2d6e')});
+ /* packaging plant */
+ works(1078,795,13,9,(x,z,w,d)=>{hall(x,z,w,d,4,0x5f7b98,0xc5cbd0,0);for(let i=-w/2+1.6;i<w/2-1;i+=3)box(1.6,.8,1.6,0x9aa0a4,x+i,Y+4.3,z-1);stack(x+w/2-1,z-d/2+1,8,0x9aa0a4);name('PACKAGING',x,Y+3.3,z+d/2+.16,5,'#f4efe0','#33383f')});
+ /* recycling centre: open bays of sorted material */
+ works(1010,812,11,8,(x,z,w,d)=>{box(w,1.8,.3,0x8b8a84,x,Y,z-d/2);for(let i=0;i<=4;i++)box(.3,1.8,d*.6,0x8b8a84,x-w/2+i*w/4,Y,z-d*.2);[0x3f8f5a,0x3f6296,0xc7843a,0x9aa0a4].forEach((c,i)=>{for(let k=0;k<22;k++)put(new THREE.DodecahedronGeometry(.3+die()*.3),c,x-w/2+(i+.5)*w/4+(die()-.5)*1.6,Y+.3+die()*.7,z-d*.25+(die()-.5)*2)});name('RECYCLING',x,Y+2.4,z-d/2+.3,4.4,'#f4efe0','#2f6b45')});
+ /* electricity substation */
+ works(1275,782,11,9,(x,z,w,d)=>{box(w,.05,d,0x77746d,x,Y,z);for(const i of[-w*.28,0,w*.28]){box(1.7,1.6,2.2,0x6b7a80,x+i,Y,z-.6);for(let f=-.6;f<=.6;f+=.3)box(.06,1.3,2.5,0x55646a,x+i+f,Y+.1,z-.6);for(const k of[-.6,.6]){cyl(.09,.14,1,0xd8d4c6,x+i+k*.7,Y+1.6,z-.6,7);box(.04,.04,d*.55,0x2a2e33,x+i+k*.7,Y+4.4,z+.8)}}
+  for(const i of[-w*.4,w*.4])box(.2,4.6,.2,0x8b9095,x+i,Y,z+d*.3);box(w*.8,.18,.18,0x8b9095,x,Y+4.4,z+d*.3);
+  for(const i of[-w/2,w/2])for(let k=-d/2;k<=d/2;k+=1.5)box(.08,1.5,.08,0x59616a,x+i,Y,z+k);for(const k of[-d/2,d/2]){box(w,.07,.07,0x6b747d,x,Y+1.45,z+k);for(let i=-w/2;i<=w/2;i+=1.5)box(.08,1.5,.08,0x59616a,x+i,Y,z+k)}});
+ const lawn=(x,z)=>{box(4.3,.06,4.3,0x6f8a42,x,Y,z);for(let i=0;i<2;i++){const u=x-1.2+die()*2.4,v=z-1.2+die()*2.4;cyl(.14,.18,1,0x6b4a34,u,Y,v,6);put(new THREE.IcosahedronGeometry(.8+die()*.5,1),one([0x4f7d36,0x63913f,0x41702f]),u,Y+1.7,v)}for(let i=0;i<3;i++)put(new THREE.IcosahedronGeometry(.35,0),0x5d8c3a,x-1.6+die()*3.2,Y+.3,z-1.6+die()*3.2)};
+ const boxes20=(x,z)=>{for(const u of[-1.15,1.15]){const n=1+die()*2.6|0;for(let k=0;k<n;k++){box(2,1.4,4,one([0xb4513a,0x3f6296,0xc7843a,0x6f7f52,0x9a3f48]),x+u,Y+k*1.45,z);for(let r=-1.7;r<=1.71;r+=.55)box(2.05,1.25,.08,0x2e3438,x+u,Y+.07+k*1.45,z+r)}}};
+ const pipes=(x,z)=>{for(const k of[-1.2,1.2])box(3.8,.2,.3,0x8a6a42,x,Y,z+k);for(let r=0;r<3;r++)for(let i=0;i<4-r;i++){const g=new THREE.CylinderGeometry(.4,.4,3.8,10,1).rotateX(Math.PI/2);put(g,r%2?0x8b9298:0xa5623f,x+(i-(3-r)/2)*.84,Y+.6+r*.72,z);put(new THREE.CircleGeometry(.27,10),0x23272b,x+(i-(3-r)/2)*.84,Y+.6+r*.72,z+1.91)}};
+ /* fill the open ground: staff car parks, stores, stockpiles */
+ for(let gz=Z(324);gz<Z(978);gz+=4.6)for(let gx=X(978);gx<X(1384);gx+=4.6){if(!inside(gx,gz))continue;
+  const px=gx*4+724,pz=gz*4+543,south=pz>625;
+  if(south){
+   if((px>1125&&px<1225&&pz<738)||(px>1046&&px<1150&&pz>806)){ /* parking bays for the people who work here */
+    for(const u of[-1.15,1.15])if(clear(gx+u,gz,2,3.6)){take(gx+u,gz,2,3.6);flatBox(gx+u-1.05,gz,.1,3.6,0xe8e4d4);flatBox(gx+u+1.05,gz,.1,3.6,0xe8e4d4);if(die()<.6)car(gx+u,gz,one([0xc8322a,0x2d4a73,0xe9e6dc,0x2a2e33,0x8b9095,0x3f7a4a,0xd9a520]))}
+    continue}
+   if(!clear(gx,gz,4.2,4.2))continue;const k=Math.abs(Math.floor(gx/10)*5+Math.floor(gz/10)*3)%5;
+   if(k==0||k==3)lawn(gx,gz);else if(k==1)boxes20(gx,gz);else if(k==2)pipes(gx,gz);else if(die()<.6)pallets(gx,gz);else continue;
+   take(gx,gz,4.2,4.2);continue}
+  if(!clear(gx,gz,4.2,4.2))continue;const k=Math.abs(Math.floor(gx/11)*7+Math.floor(gz/10)*3)%6;
+  if(px>1175&&px<1290&&pz>430&&pz<580)pile(gx,gz,one([0xb3aa97,0x8f8a80,0xc9b58a]));
+  else if(px>1180&&pz<430)(die()<.5?coils:skip)(gx,gz);
+  else if(k==0)pallets(gx,gz);else if(k==1)drums(gx,gz);else if(k==2)skip(gx,gz);else if(k==3)pallets(gx,gz);
+  else{flatBox(gx-1.9,gz,.16,4,0xd9b326);flatBox(gx+1.9,gz,.16,4,0xd9b326);if(die()<.45)car(gx,gz,one([0xe9e6dc,0x2d4a73,0x8b9095]));continue}
+  take(gx,gz,4.2,4.2)}
+ /* oil and wear on the concrete, and people in hi-vis */
+ for(let i=0,n=0;i<900&&n<110;i++){const x=X(978+die()*400),z=Z(324+die()*650);if(!inside(x,z)||roadSrc.some((l,r)=>r<PAVED&&segDist(x,z,l)<4.6)||lake(x,z))continue;n++;put(new THREE.CircleGeometry(.4+die()*1.1,9).rotateX(-Math.PI/2),one([0x827f77,0x8a867d,0x77746d]),x,Y+.025+die()*.008,z)}
+ for(let i=0,n=0;i<1500&&n<55;i++){const x=X(978+die()*400),z=Z(324+die()*650);if(!inside(x,z)||!clear(x,z,.7,.7))continue;n++;worker(x,z);if(die()<.5&&clear(x+.8,z+.4,.6,.6))worker(x+.8,z+.4)}
 }
 
 /* town square */
@@ -1484,7 +1559,7 @@ const marks=[['Valley station',1360,562,14,'The valley\u2019s railway station. A
 ['Monastery',180,440,20,'Built on the crag three centuries ago. Its bell tower can be heard across the town.'],
 ['Radio station',206,95,30,'Valley FM broadcasts from here. On clear nights the signal reaches far past the mountains.'],
 ['Valley Dam',1170,115,16,'It holds the reservoir and powers every lamp in town.'],
-['Food park',1070,485,22,'Tea, rice, milk and bread are processed here.'],['Timber yard',1006,722,22,'Logs come in, planks and furniture go out.'],['Workers\u2019 hub',1277,693,22,'Canteen, clinic, training centre and shops, close to the station.'],['Lorry depot',1140,930,20,'Lorries park, refuel and get repaired here.'],['Steel mill',1250,378,22,'Scrap and ore go in, steel coils come out.'],['Cement plant',1225,495,22,'Silos, a kiln and a tall preheater tower.'],['Industrial yard',1200,450,20,'Containers arrive by rail and leave by road.'],
+['Food park',1070,485,22,'Tea, rice, milk and bread are processed here.'],['Timber yard',1006,722,22,'Logs come in, planks and furniture go out.'],['Workers\u2019 hub',1277,693,22,'Canteen, clinic, training centre and shops, close to the station.'],['Lorry depot',1140,930,20,'Lorries park, refuel and get repaired here.'],['Steel mill',1250,378,22,'Scrap and ore go in, steel coils come out.'],['Cement plant',1225,495,22,'Silos, a kiln and a tall preheater tower.'],['Lanka Apparel',1150,668,20,'A garment factory: its saw-tooth roof lets daylight onto the sewing floor.'],['Industrial yard',1200,450,20,'Containers arrive by rail and leave by road.'],
 ['Blossom Lanes',190,690,10,'Quiet curved streets, small gardens and pink trees.'],
 ['North farm',800,120,12,'Golden fields and an old red barn.'],
 ['Ranger camp',670,890,10,'Rangers watch the southern forest from here.'],
