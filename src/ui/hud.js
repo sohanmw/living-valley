@@ -6,7 +6,7 @@ import { sound } from '../engine/audio.js';
 
 export function createHud({
   renderer, scene, cam, ctl, DESK, nodes, boxes, folk, cars, memory,
-  getActivityLabel, waterSys, bloom, trainSys, getState, setState
+  getActivityLabel, waterSys, bloom, trainSys, citySys, getState, setState
 }) {
   const $ = i => document.getElementById(i);
   const labelsEl = $('labels');
@@ -271,13 +271,29 @@ export function createHud({
   $('panel').onclick = () => { const open = $('side').classList.contains('shut'); if (getState().mode === 'fly') panelWanted = open; showPanel(open); };
   fill();
 
-  /* time presets, speed */
+  /* time presets, speed, overlays */
   for (const b of document.querySelectorAll('#presets button')) {
     b.onclick = () => { setState({ clock: +b.dataset.t }); $('time').value = b.dataset.t; };
   }
   for (const b of document.querySelectorAll('#speed button')) {
     b.onclick = () => { setState({ speed: +b.dataset.s }); for (const o of b.parentNode.children) o.classList.toggle('on', o === b); };
   }
+  for (const b of document.querySelectorAll('#overlays button')) {
+    b.onclick = () => {
+      const ov = b.dataset.ov;
+      citySys.setOverlay(ov);
+      for (const o of b.parentNode.children) o.classList.toggle('on', o === b);
+      $('damctl').classList.toggle('show', ov === 'power');
+    };
+  }
+  $('dam-dec').onclick = () => {
+    citySys.setDamCapacity(citySys.state.damCapacityMW - 4);
+    $('dam-mw').textContent = citySys.state.damCapacityMW + ' MW';
+  };
+  $('dam-inc').onclick = () => {
+    citySys.setDamCapacity(citySys.state.damCapacityMW + 4);
+    $('dam-mw').textContent = citySys.state.damCapacityMW + ' MW';
+  };
 
   /* guided tour */
   const stops = ['Town Hall', 'Valley Dam', 'Monastery', 'North farm', 'Valley station', 'Steel mill', 'Workers\u2019 hub', 'Blossom Lanes', 'Castle ruins']
@@ -611,10 +627,15 @@ export function createHud({
     drawMap();
     measurePanels();
     $('daypart').textContent = clock < 5 ? 'Night' : clock < 7 ? 'Dawn' : clock < 12 ? 'Morning' : clock < 17 ? 'Afternoon' : clock < 19.2 ? 'Evening' : 'Night';
-    const inside = folk.filter(p => p.inside).length;
-    $('s1').textContent = folk.length - inside;
-    $('s2').textContent = inside;
-    $('s3').textContent = cars.filter(c => c.moving !== false).length;
+    const cs = citySys.state;
+    $('s1').textContent = cs.population;
+    $('s2').textContent = '$' + cs.treasury.toLocaleString();
+    $('s3').textContent = cs.demandMW.toFixed(0) + '/' + cs.supplyMW.toFixed(0);
+    $('s3').classList.toggle('warn', cs.brownout);
+    $('rci-r').style.width = cs.demand.r + '%';
+    $('rci-c').style.width = cs.demand.c + '%';
+    $('rci-i').style.width = cs.demand.i + '%';
+    $('dam-mw').textContent = cs.damCapacityMW + ' MW';
     if (tab === 'people') {
       for (const p of folk) {
         const r = rows.get(p);

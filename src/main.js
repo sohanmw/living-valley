@@ -11,6 +11,7 @@ import { createBloom, createChimneySmoke } from './engine/fx.js';
 import { SpatialGrid, RouteCache } from './sim/spatial.js';
 import { createFolkSystem } from './sim/folk.js';
 import { createTrafficSystem } from './sim/traffic.js';
+import { createCitySystem } from './sim/city.js';
 import { createHud } from './ui/hud.js';
 
 const $ = i => document.getElementById(i);
@@ -119,6 +120,10 @@ const trafficSys = createTrafficSystem({
   scene, nodes, nearest, inSquare, routeCache, key, move: folkSys.move
 });
 
+const citySys = createCitySystem({
+  scene, boxes: world.boxes, nodes, cars: trafficSys.cars
+});
+
 const folkGrid = new SpatialGrid(12);
 const carGrid = new SpatialGrid(12);
 
@@ -143,7 +148,7 @@ const hud = createHud({
   renderer, scene, cam, ctl, DESK, nodes, boxes: world.boxes,
   folk: folkSys.folk, cars: trafficSys.cars, memory: folkSys.memory,
   getActivityLabel: folkSys.getActivityLabel,
-  waterSys, bloom, trainSys,
+  waterSys, bloom, trainSys, citySys,
   getState: () => state,
   setState: patch => Object.assign(state, patch)
 });
@@ -186,12 +191,13 @@ function step(dt, now, quiet) {
 
     folkSys.stepFolk(simDt, state.clock, state.weather, folkGrid, carGrid);
     trafficSys.stepTraffic(simDt, state.mode, state.me, folkGrid, carGrid);
+    citySys.stepCity(simDt, state.clock, state.weather, folkSys.folk);
     trainSys.machines(now, state.clock);
     trainSys.runTrain(now);
     waterSys.cascade(now);
   }
 
-  skySys.updateSky(state.clock, world.winMat, world.pools, world.halos);
+  skySys.updateSky(state.clock, world.winMat, world.pools, world.halos, citySys.state.lightFactor);
   skySys.updateGloom(dt, state.weather);
   if (!state.paused) waterSys.scenery(dt, now, state.weather, state.mode, ctl);
   skySys.updateHeavens(dt, state.clock, state.weather, waterSys.cloudMats, waterSys.clouds, trafficSys.headMat, trafficSys.tailDimMat);
@@ -382,5 +388,6 @@ window.__valley = {
   select: hud.select,
   setMode: hud.setMode,
   folk: folkSys.folk,
+  city: citySys,
   set: t => { state.clock = t; }
 };

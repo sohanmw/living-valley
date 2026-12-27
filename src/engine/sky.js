@@ -88,7 +88,7 @@ void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.),s=max(dot(n,dir),0.);
   let flash = 0, nextFlash = 6, wet = 0;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-  function updateSky(clock, winMat, pools, halos) {
+  function updateSky(clock, winMat, pools, halos, lightFactor = 1) {
     const a = (clock - 6) / 12 * Math.PI;
     const el = Math.sin(a);
     const k = Math.max(0, Math.min(1, el * 2.5 + 0.15));
@@ -101,9 +101,9 @@ void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.),s=max(dot(n,dir),0.);
     sun.intensity = 2.3 * k;
     sun.color.set(0xfff0d0).lerp(dusk, d);
     hemi.intensity = 0.9 + 0.5 * k;
-    winMat.emissiveIntensity = (1 - k) * 0.9;
-    pools.material.opacity = (1 - k) * 0.22;
-    halos.opacity = (1 - k) * 0.85;
+    winMat.emissiveIntensity = (1 - k) * 0.9 * lightFactor;
+    pools.material.opacity = (1 - k) * 0.22 * lightFactor;
+    halos.opacity = (1 - k) * 0.85 * lightFactor;
   }
 
   function updateGloom(dt, weather) {
