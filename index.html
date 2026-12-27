@@ -214,6 +214,23 @@ var c=document.createElement('canvas');if(!(c.getContext('webgl2')))setTimeout(f
 setTimeout(function(){if(!window.__valley&&s.textContent.indexOf('Could')<0)bad('the 3D library did not load. Check your connection and reload')},20000);})();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="./src/main.js">
+<link rel="modulepreload" href="./src/core/math.js">
+<link rel="modulepreload" href="./src/data/valleyData.js">
+<link rel="modulepreload" href="./src/world/terrain.js">
+<link rel="modulepreload" href="./src/world/buildWorld.js">
+<link rel="modulepreload" href="./src/world/foliage.js">
+<link rel="modulepreload" href="./src/world/water.js">
+<link rel="modulepreload" href="./src/world/train.js">
+<link rel="modulepreload" href="./src/engine/sky.js">
+<link rel="modulepreload" href="./src/engine/audio.js">
+<link rel="modulepreload" href="./src/engine/fx.js">
+<link rel="modulepreload" href="./src/sim/spatial.js">
+<link rel="modulepreload" href="./src/sim/folk.js">
+<link rel="modulepreload" href="./src/sim/traffic.js">
+<link rel="modulepreload" href="./src/sim/city.js">
+<link rel="modulepreload" href="./src/sim/builder.js">
+<link rel="modulepreload" href="./src/ui/hud.js">
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

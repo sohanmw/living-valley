@@ -34,8 +34,8 @@ export function buildWorld({ scene, DESK, wind, sway }) {
     put(g, c, x, y + h / 2, z, ry);
   }
 
-  function groundColor(c, x, z, h) {
-    const slope = Math.abs(H(x + 1.2, z) - h) + Math.abs(H(x, z + 1.2) - h);
+  function groundColor(c, x, z, h, slopeOverride) {
+    const slope = slopeOverride ?? (Math.abs(H(x + 1.2, z) - h) + Math.abs(H(x, z + 1.2) - h));
     c.set(h < 0.3 ? 0x6d6a55 : slope > 1.1 || h > 15 ? 0x8b8a84 : 0x6f8a42);
     if (h > 0.3 && h < 1.75 && slope < 2) c.set(0xb3a57c);
     if (c.getHex() === 0x8b8a84 && Math.sin(h * 1.7 + x * 0.05) > 0.35) c.set(0x77736b);
@@ -64,14 +64,21 @@ export function buildWorld({ scene, DESK, wind, sway }) {
 
   let groundGeo, groundTex;
   {
-    const g = new THREE.PlaneGeometry(380, 290, 300, 230);
+    const segX = 220, segZ = 170, cols = segX + 1;
+    const g = new THREE.PlaneGeometry(380, 290, segX, segZ);
     g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position, col = [], c = new THREE.Color();
+    const p = g.attributes.position, hs = new Float32Array(p.count), col = [], c = new THREE.Color();
+    let gseed = 13; const grnd = () => (gseed = gseed * 48271 % 2147483647) / 2147483647;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), h = H(x, z);
+      const h = H(p.getX(i), p.getZ(i));
+      hs[i] = h;
       p.setY(i, h);
-      groundColor(c, x, z, h);
-      c.offsetHSL(0, 0, (rnd() - 0.5) * 0.035);
+    }
+    for (let i = 0; i < p.count; i++) {
+      const h = hs[i], hR = i % cols < segX ? hs[i + 1] : h, hD = i + cols < p.count ? hs[i + cols] : h;
+      const slope = (Math.abs(hR - h) + Math.abs(hD - h)) * 0.7;
+      groundColor(c, p.getX(i), p.getZ(i), h, slope);
+      c.offsetHSL(0, 0, (grnd() - 0.5) * 0.035);
       col.push(c.r, c.g, c.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -1584,19 +1591,29 @@ export function buildWorld({ scene, DESK, wind, sway }) {
     const p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + 190) / 380, (145 - p.getZ(i)) / 290);
   };
-  const land_ = (g, under) => {
-    const p = g.attributes.position, col = [], c = new THREE.Color();
+  const land_ = (g, cols, under) => {
+    const p = g.attributes.position, hs = new Float32Array(p.count), col = [], c = new THREE.Color();
+    let gseed = 29; const grnd = () => (gseed = gseed * 48271 % 2147483647) / 2147483647;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), d = under ? under(x, z) : -1, h = d > 6.5 ? -8 : H(x, z) - (d > 0 ? 0.3 : 0);
-      p.setY(i, h); groundColor(c, x, z, h); c.offsetHSL(0, 0, (rnd() - 0.5) * 0.035); col.push(c.r, c.g, c.b);
+      const x = p.getX(i), z = p.getZ(i), d = under ? under(x, z) : -1;
+      const h = d > 6.5 ? -8 : H(x, z) - (d > 0 ? 0.3 : 0);
+      hs[i] = h;
+      p.setY(i, h);
+    }
+    for (let i = 0; i < p.count; i++) {
+      const h = hs[i], hR = (i + 1) % cols ? hs[i + 1] : h, hD = i + cols < p.count ? hs[i + cols] : h;
+      const slope = (Math.abs(hR - h) + Math.abs(hD - h)) * 0.4;
+      groundColor(c, p.getX(i), p.getZ(i), h, slope);
+      c.offsetHSL(0, 0, (grnd() - 0.5) * 0.035);
+      col.push(c.r, c.g, c.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); carryUv(g);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex, color: new THREE.Color(1.25, 1.25, 1.25) }));
     m.receiveShadow = true; scene.add(m);
   };
-  land_(new THREE.PlaneGeometry(90, 175, 72, 140).rotateX(-Math.PI / 2).translate(-144, 0, 232.5));
+  land_(new THREE.PlaneGeometry(90, 175, 56, 110).rotateX(-Math.PI / 2).translate(-144, 0, 232.5), 57);
   {
-    land_(new THREE.PlaneGeometry(900, 770, 180, 154).rotateX(-Math.PI / 2), (x, z) => Math.max(Math.min(190 - Math.abs(x), 145 - Math.abs(z)), Math.min(x + 189, -99 - x, z - 145, 320 - z)));
+    land_(new THREE.PlaneGeometry(900, 770, 120, 100).rotateX(-Math.PI / 2), 121, (x, z) => Math.max(Math.min(190 - Math.abs(x), 145 - Math.abs(z)), Math.min(x + 189, -99 - x, z - 145, 320 - z)));
     plantOuterPines();
   }
 
@@ -1983,7 +2000,7 @@ export function buildWorld({ scene, DESK, wind, sway }) {
 
   /* ground field markings */
   {
-    const W = 4096, Hh = 3126, k = W / 380, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+    const W = 2048, Hh = 1563, k = W / 380, c = document.createElement('canvas'); c.width = W; c.height = Hh;
     const q = c.getContext('2d'), px = x => (x + 190) * k, pz = z => (z + 145) / 290 * Hh;
     q.lineCap = 'round'; q.lineJoin = 'round';
     for (const [a, b, w, d, col] of fields) {

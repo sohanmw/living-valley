@@ -4,11 +4,11 @@ import { V, rnd, clamp, X, Z, segDist } from '../core/math.js';
 import { H, lake, nearLake, bank, reservoir, lakeBox, river, riverWidth, damAt, depthAt, levelAt } from './terrain.js';
 
 export function buildWaterAndScenery({ scene, renderer, cam, sun, hemi, sunDir, DESK, greenery, sway, nearRoad }) {
-  const WX = -200, WZ = -260, WW = 400, WD = 580;
+  const WX = -200, WZ = -260, WW = 200, WD = 290;
   const info = new Uint8Array(WW * WD * 4);
   for (let j = 0; j < WD; j++) {
     for (let i = 0; i < WW; i++) {
-      const x = WX + i + 0.5, z = WZ + j + 0.5;
+      const x = WX + (i + 0.5) * 2, z = WZ + (j + 0.5) * 2;
       const still = nearLake(x, z) && (lake(x, z) || segDist(x, z, bank) < 3);
       const d = still || segDist(x, z, river) < 18 ? (still ? 7 : 0.15) - H(x, z) : -2;
       let fx = 0, fz = 0.12;
@@ -154,7 +154,7 @@ void main(){
 
   const clouds = [];
   const cloudMats = [1, 2, 3, 4].map(seed => {
-    const W = 256, H_ = 128, c = document.createElement('canvas');
+    const W = 128, H_ = 64, c = document.createElement('canvas');
     c.width = W; c.height = H_;
     const q = c.getContext('2d'), img = q.createImageData(W, H_), d = img.data;
     let n = seed * 977;
@@ -167,8 +167,8 @@ void main(){
     };
     const fbm = (x, y) => val(x, y) * 0.5 + val(x * 2.1, y * 2.1) * 0.27 + val(x * 4.3, y * 4.3) * 0.15 + val(x * 8.7, y * 8.7) * 0.08;
     const blobs = Array.from({ length: 11 }, () => {
-      const x = 45 + r() * 166, mid = 1 - Math.abs(x - 128) / 90;
-      return [x, 86 - mid * 30 * r() - r() * 8, 16 + mid * 22 * (0.5 + r())];
+      const x = 22 + r() * 83, mid = 1 - Math.abs(x - 64) / 45;
+      return [x, 43 - mid * 15 * r() - r() * 4, 8 + mid * 11 * (0.5 + r())];
     });
     const dens = (x, y) => {
       let m = 0;
@@ -176,13 +176,13 @@ void main(){
         const k = 1 - Math.hypot(x - bx, (y - by) * 1.15) / br;
         if (k > m) m = k;
       }
-      return (m + (fbm(x / 22, y / 22) - 0.5) * 1.15) * (y > 92 ? Math.max(0, 1 - (y - 92) / 16) : 1);
+      return (m + (fbm(x / 11, y / 11) - 0.5) * 1.15) * (y > 46 ? Math.max(0, 1 - (y - 46) / 8) : 1);
     };
     for (let y = 0; y < H_; y++) {
       for (let x = 0; x < W; x++) {
         const v = dens(x, y), i = (y * W + x) * 4;
-        const al = Math.max(0, Math.min(1, (v - 0.04) * 2.6)), edge = Math.min(x, W - 1 - x, y, H_ - 1 - y) / 14;
-        const lit_ = Math.max(0, Math.min(1, 0.62 + (v - dens(x - 5, y - 11)) * 1.3 - (y - 60) / 120));
+        const al = Math.max(0, Math.min(1, (v - 0.04) * 2.6)), edge = Math.min(x, W - 1 - x, y, H_ - 1 - y) / 7;
+        const lit_ = Math.max(0, Math.min(1, 0.62 + (v - dens(x - 2.5, y - 5.5)) * 1.3 - (y - 30) / 60));
         d[i] = 168 + lit_ * 87;
         d[i + 1] = 182 + lit_ * 72;
         d[i + 2] = 204 + lit_ * 51;
