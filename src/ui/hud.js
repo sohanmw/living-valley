@@ -6,7 +6,7 @@ import { sound } from '../engine/audio.js';
 
 export function createHud({
   renderer, scene, cam, ctl, DESK, nodes, boxes, folk, cars, memory,
-  getActivityLabel, waterSys, bloom, trainSys, citySys, getState, setState
+  getActivityLabel, waterSys, bloom, trainSys, citySys, builder, getState, setState
 }) {
   const $ = i => document.getElementById(i);
   const labelsEl = $('labels');
@@ -293,6 +293,16 @@ export function createHud({
   $('dam-inc').onclick = () => {
     citySys.setDamCapacity(citySys.state.damCapacityMW + 4);
     $('dam-mw').textContent = citySys.state.damCapacityMW + ' MW';
+  };
+  $('grow').onclick = () => {
+    const built = builder.growByDemand(1);
+    if (built.length) {
+      const p = built[0];
+      const label = p.zone === 'R' ? 'Residential cottage' : p.zone === 'C' ? 'Commercial shop' : 'Industrial works';
+      announce(`Built new ${label}`, () => glide(new V(p.b.x, Math.max(2, H(p.b.x, p.b.z)), p.b.z), 46), 'Fly there');
+    } else {
+      announce('Need $1,200 or open space to grow', () => {}, 'OK');
+    }
   };
 
   /* guided tour */

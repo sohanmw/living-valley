@@ -111,6 +111,9 @@ body.wide #bar{left:14px}
 #damctl.show{display:flex}
 #damctl button{width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.1);font-weight:700}
 #damctl button:hover{background:var(--accent);color:var(--accent-ink)}
+#grow{padding:5px 10px;border-radius:9px;font-size:12px;font-weight:600;background:rgba(92,216,122,.16);color:#8ff0a4;border:1px solid rgba(92,216,122,.32);transition:background .15s,transform .12s}
+#grow:hover{background:rgba(92,216,122,.28)}
+#grow:active{transform:scale(.95)}
 
 /* Bottom-right minimap */
 #map{position:fixed;right:14px;bottom:14px;width:200px;padding:7px;z-index:2}
@@ -187,6 +190,7 @@ body.bare #top,body.bare #side,body.bare #bar,body.bare #map,body.bare #card,bod
  <div id="speed" class="seg"><button data-s="1" class="on">1×</button><button data-s="5">5×</button><button data-s="20">20×</button></div>
  <div id="overlays" class="seg"><button data-ov="none" class="on">Map</button><button data-ov="power">Power</button><button data-ov="traffic">Traffic</button><button data-ov="value">Value</button></div>
  <div id="damctl"><button id="dam-dec" aria-label="Decrease dam output">−</button><span id="dam-mw">26 MW</span><button id="dam-inc" aria-label="Increase dam output">+</button></div>
+ <button id="grow" data-tip="Build next zone by demand">+ Grow</button>
  <div class="sep"></div>
  <button id="tourbtn" class="ib" data-tip="Guided tour (T)" aria-label="Guided tour" data-i="tour"></button>
  <button id="names" class="ib on" data-tip="Place pins (N)" aria-label="Place pins" data-i="pin"></button>

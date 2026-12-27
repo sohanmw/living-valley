@@ -14,22 +14,18 @@ export function createCitySystem({ scene, boxes, nodes, cars }) {
   const SUB_POS = { x: X(1275), z: Z(782) };
   const SQUARE_POS = { x: X(730), z: Z(424) };
 
-  // Classify every building/workplace in the valley
-  const parcels = [];
-  for (const b of boxes) {
-    if (b.tag !== 'building' && b.tag !== 'works' && b.tag !== 'cafe') continue;
+  function classifyBox(b, zoneOverride) {
     const px = b.x * 4 + 724;
     const pz = b.z * 4 + 543;
-    let zone = 'R';
-    if (b.tag === 'works' || px > 970) zone = 'I';
-    else if (b.tag === 'cafe' || (px > 420 && px < 880 && pz > 260 && pz < 620 && (b.w * b.d > 26 || pz < 470))) zone = 'C';
-
+    let zone = zoneOverride || 'R';
+    if (!zoneOverride) {
+      if (b.tag === 'works' || px > 970) zone = 'I';
+      else if (b.tag === 'cafe' || (px > 420 && px < 880 && pz > 260 && pz < 620 && (b.w * b.d > 26 || pz < 470))) zone = 'C';
+    }
     const area = b.w * b.d;
     const pop = zone === 'R' ? Math.max(4, Math.round(area * 0.38)) : 0;
     const jobs = zone === 'C' ? Math.max(3, Math.round(area * 0.28)) : zone === 'I' ? Math.max(8, Math.round(area * 0.42)) : 0;
     const mw = +(zone === 'I' ? area * 0.045 : zone === 'C' ? area * 0.022 : area * 0.012).toFixed(2);
-
-    // Land value: higher near Town Square, riverfront, and Blossom Lanes; lower near heavy industry & highway
     const dSquare = Math.hypot(b.x - SQUARE_POS.x, b.z - SQUARE_POS.z);
     const dRiver = segDist(b.x, b.z, river);
     const dSub = Math.hypot(b.x - SUB_POS.x, b.z - SUB_POS.z);
@@ -38,9 +34,15 @@ export function createCitySystem({ scene, boxes, nodes, cars }) {
     if (zone === 'I') value -= 0.25;
     if (b.z > 95) value -= 0.12;
     value = clamp(value);
-
     const powerDist = Math.min(dDam, dSub * 0.85);
-    parcels.push({ b, zone, pop, jobs, mw, value, powerDist, powered: true });
+    return { b, zone, pop, jobs, mw, value, powerDist, powered: true };
+  }
+
+  // Classify every building/workplace in the valley
+  const parcels = [];
+  for (const b of boxes) {
+    if (b.tag !== 'building' && b.tag !== 'works' && b.tag !== 'cafe') continue;
+    parcels.push(classifyBox(b));
   }
 
   // Sort parcels by distance to power sources so brownouts shed the farthest loads first
@@ -65,12 +67,14 @@ export function createCitySystem({ scene, boxes, nodes, cars }) {
     lightFactor: 1
   };
 
-  // --- 3D Instanced Overlays ---
+  // --- 3D Instanced Overlays (pre-allocated headroom for dynamic city growth) ---
+  const MAX_PARCELS = parcels.length + 256;
   const parcelOverlay = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false }),
-    Math.max(1, parcels.length)
+    MAX_PARCELS
   );
+  parcelOverlay.count = parcels.length;
   parcelOverlay.visible = false;
   parcelOverlay.renderOrder = 4;
   scene.add(parcelOverlay);
@@ -124,11 +128,12 @@ export function createCitySystem({ scene, boxes, nodes, cars }) {
     }
 
     if (state.overlay === 'power' || state.overlay === 'value') {
+      parcelOverlay.count = Math.min(MAX_PARCELS, parcels.length);
       parcelOverlay.visible = true;
       powerLine.visible = state.overlay === 'power';
       trafficOverlay.visible = false;
 
-      for (let i = 0; i < parcels.length; i++) {
+      for (let i = 0; i < parcelOverlay.count; i++) {
         const p = parcels[i], b = p.b;
         const y = Math.max(H(b.x, b.z), 1.9);
         dummy.position.set(b.x, y + 0.35, b.z);
@@ -245,9 +250,21 @@ export function createCitySystem({ scene, boxes, nodes, cars }) {
   // Initial pass
   stepCity(0, 8, 0, []);
 
+  function registerParcel(b, zone) {
+    const p = classifyBox(b, zone);
+    parcels.push(p);
+    byPowerDist.push(p);
+    byPowerDist.sort((a, c) => a.powerDist - c.powerDist);
+    state.population += p.pop;
+    state.jobs += p.jobs;
+    if (state.overlay !== 'none') refreshOverlayColors();
+    return p;
+  }
+
   return {
     state,
     parcels,
+    registerParcel,
     setOverlay,
     setDamCapacity(mw) {
       state.damCapacityMW = Math.max(6, Math.min(48, mw));

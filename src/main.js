@@ -12,6 +12,7 @@ import { SpatialGrid, RouteCache } from './sim/spatial.js';
 import { createFolkSystem } from './sim/folk.js';
 import { createTrafficSystem } from './sim/traffic.js';
 import { createCitySystem } from './sim/city.js';
+import { createBuilder } from './sim/builder.js';
 import { createHud } from './ui/hud.js';
 
 const $ = i => document.getElementById(i);
@@ -124,6 +125,10 @@ const citySys = createCitySystem({
   scene, boxes: world.boxes, nodes, cars: trafficSys.cars
 });
 
+const builder = createBuilder({
+  scene, world, citySys, routeCache, key
+});
+
 const folkGrid = new SpatialGrid(12);
 const carGrid = new SpatialGrid(12);
 
@@ -148,7 +153,7 @@ const hud = createHud({
   renderer, scene, cam, ctl, DESK, nodes, boxes: world.boxes,
   folk: folkSys.folk, cars: trafficSys.cars, memory: folkSys.memory,
   getActivityLabel: folkSys.getActivityLabel,
-  waterSys, bloom, trainSys, citySys,
+  waterSys, bloom, trainSys, citySys, builder,
   getState: () => state,
   setState: patch => Object.assign(state, patch)
 });
@@ -389,5 +394,6 @@ window.__valley = {
   setMode: hud.setMode,
   folk: folkSys.folk,
   city: citySys,
+  build: builder,
   set: t => { state.clock = t; }
 };
