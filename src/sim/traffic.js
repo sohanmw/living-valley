@@ -302,7 +302,7 @@ export function createTrafficSystem({ scene, nodes, nearest, inSquare, routeCach
   function newTrip(c, start = 0) {
     const d = Math.random() < 0.5 ? 1 : -1;
     c.d = d;
-    c.lane = c.type !== 'lorry' && Math.random() < 0.5 ? 1.5 : 3.5;
+    c.lane = c.type !== 'lorry' && Math.random() < 0.5 ? 1.65 : 3.85;
     c.trip = tripFor(d, c.lane, Math.random() < 0.14 ? 'off' : Math.random() < 0.14 ? 'on' : 'through', EXITS[Math.random() < 0.5 ? 0 : 1]);
     c.i = Math.min(c.trip.length - 2, Math.floor(start * (c.trip.length - 2)));
     c.s = 0;

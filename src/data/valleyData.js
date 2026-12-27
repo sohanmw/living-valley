@@ -42,9 +42,9 @@ export const RAW_ROADS = [
   '1240,860 1200,895 1120,915',
   /* station approach */
   '990,610 1200,630 1240,600 1290,566 1346,558',
-  /* link roads from the two highway exits */
-  '965,590 920,650 850,690 770,725 735,800 724,900 724,991 724,1103',
-  '990,610 1060,660 1140,720 1200,800 1240,860 1264,920 1264,991 1264,1103',
+  /* link roads from the two highway exits (sweeping south to z=142 interchanges) */
+  '965,590 920,650 845,695 765,735 732,810 724,910 724,1047 724,1175',
+  '990,610 1060,660 1140,720 1200,800 1245,870 1264,935 1264,1047 1264,1175',
   '390,740 420,770 480,790',
   /* country tracks */
   '480,790 570,790 650,745 690,750 770,725',
@@ -125,7 +125,7 @@ export const INDOOR_JOBS = ['clock repairer', 'museum guide', 'radio host', 'tea
 
 export const MARKS_DATA = [
   ['Valley station', 1360, 562, 14, 'The valley\u2019s railway station. A passenger train calls here, waits a little, and heads on beyond the hills.'],
-  ['The highway', 724, 1047, 12, 'The road in and out of the valley. It runs from one tunnel to the other, with one exit for the town and one for the factory.'],
+  ['The highway', 724, 1111, 14, 'The divided expressway linking the valley to the outside world, with two roundabout interchanges.'],
   ['Town Hall', 730, 380, 18, 'The green dome marks the heart of the valley. The council still argues here about the fountain.'],
   ['Monastery', 180, 440, 20, 'Built on the crag three centuries ago. Its bell tower can be heard across the town.'],
   ['Radio station', 206, 95, 30, 'Valley FM broadcasts from here. On clear nights the signal reaches far past the mountains.'],

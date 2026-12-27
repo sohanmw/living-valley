@@ -168,7 +168,7 @@ const walkableQuery = [];
 const onDam = (x, z) => { const r = damNear(x, z); return !!r && r.d < 2.3; };
 const walkable = (x, z) => {
   if (onDam(x, z)) return true;
-  if (lake(x, z) || (H(x, z) <= 0.6 && !world.nearRoad(x, z, 1.8)) || Math.abs(x) >= 180 || Math.abs(z) >= 135) return false;
+  if (lake(x, z) || (H(x, z) <= 0.6 && !world.nearRoad(x, z, 1.8)) || Math.abs(x) >= 180 || z < -135 || z > 168) return false;
   world.solidGrid.query(x, z, 16, walkableQuery);
   for (let i = 0; i < walkableQuery.length; i++) {
     const b = walkableQuery[i];
@@ -236,7 +236,7 @@ function step(dt, now, quiet) {
     cam.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
   } else {
     hud.flyKeys(dt);
-    const t = ctl.target, cx = Math.max(-170, Math.min(170, t.x)), cz = Math.max(-130, Math.min(130, t.z));
+    const t = ctl.target, cx = Math.max(-170, Math.min(170, t.x)), cz = Math.max(-130, Math.min(165, t.z));
     cam.position.x += cx - t.x;
     cam.position.z += cz - t.z;
     t.x = cx; t.z = cz;

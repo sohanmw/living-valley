@@ -1662,7 +1662,7 @@ export function buildWorld({ scene, DESK, wind, sway }) {
     const emit = (v, c) => { if (!v.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); put(g, c, 0, 0, 0, 0, B); };
     const disc = (p, r, lift, c) => { const g = new THREE.CircleGeometry(r, 20); g.rotateX(-Math.PI / 2); put(g, c, p.x, p.y + lift, p.z, 0, B); };
     const near = (x, z, except, d) => ways.some(o => o !== except && segDist(x, z, o.l) < d);
-    const covered = (x, z, w, at, d) => (z > 100 && SLIPS.some(sl => Math.abs(x - sl.xi) < 8 && segDist(x, z, sl.l) < 1.7)) || ways.some(o => o.S.some(q => (o !== w || Math.abs(q.at - at) > 5) && Math.abs(q.a.x - x) < 6 && Math.abs(q.a.z - z) < 6 && segDist(x, z, [[q.a.x, q.a.z], [q.b.x, q.b.z]]) < d));
+    const covered = (x, z, w, at, d) => (z > 116 && SLIPS.some(sl => Math.abs(x - sl.xi) < 8 && segDist(x, z, sl.l) < 1.7)) || ways.some(o => o.S.some(q => (o !== w || Math.abs(q.at - at) > 5) && Math.abs(q.a.x - x) < 6 && Math.abs(q.a.z - z) < 6 && segDist(x, z, [[q.a.x, q.a.z], [q.b.x, q.b.z]]) < d));
     const junctions = nodes.filter(n => n.paved && [...n.e].filter(j => nodes[j].paved).length > 2);
     const inJunction = (x, z, d) => junctions.some(j => Math.hypot(j.x - x, j.z - z) < d);
     const pave = [], tar = [], line = [];
@@ -1746,7 +1746,7 @@ export function buildWorld({ scene, DESK, wind, sway }) {
     scene.add(m);
   }
 
-  { /* highway mesh */
+  { /* highway mesh: 4-lane expressway, dumbbell roundabouts, gantries, median lamps, tunnels */
     const B = [], ribbonQ = (v, P, off, half, lift) => {
       for (let i = 1; i < P.length; i++) {
         const a = P[i - 1], b = P[i], e = (p, u) => [p.x + p.n[0] * (off + u), p.y + lift, p.z + p.n[1] * (off + u)];
@@ -1757,53 +1757,106 @@ export function buildWorld({ scene, DESK, wind, sway }) {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       p.n = [-(b.z - a.z) / l, (b.x - a.x) / l];
     });
-    const emit = (v, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); put(g, c, 0, 0, 0, 0, B); };
+    const emit = (v, c) => { if (!v.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); put(g, c, 0, 0, 0, 0, B); };
     const base = [], tar = [], line = [], sb = [], st = [], sl_ = [];
-    const slipOff = (x, d) => { for (const sl of SLIPS) if (sl.d === d) for (const [px, pz] of sl.l) if (Math.abs(px - x) < 1.6) { const o = (hwAt(px).z - pz) * d; if (o > 0 && o < 7.6) return o; } return 0; };
-    normals(hwLine); ribbonQ(base, hwLine, 0, 5.4, 0.036);
-    for (const k of [-1, 1]) { ribbonQ(tar, hwLine, k * 2.5, 2.1, 0.09); ribbonQ(line, hwLine, k * 0.62, 0.07, 0.105); }
+    const slipOff = (x, d) => { for (const sl of SLIPS) if (sl.d === d) for (const [px, pz] of sl.l) if (Math.abs(px - x) < 1.6) { const o = (hwAt(px).z - pz) * d; if (o > 0 && o < 8.4) return o; } return 0; };
+    normals(hwLine);
+    ribbonQ(base, hwLine, 0, 6.2, 0.036);
+    for (const k of [-1, 1]) {
+      ribbonQ(tar, hwLine, k * 2.8, 2.35, 0.09);
+      ribbonQ(line, hwLine, k * 0.62, 0.07, 0.105);
+    }
     for (let i = 1; i < hwLine.length; i++) {
       const P = [hwLine[i - 1], hwLine[i]], x = (P[0].x + P[1].x) / 2;
-      for (const d of [1, -1]) { const k = -d * 4.45; if (!slipOff(x, d)) ribbonQ(line, P, k, 0.07, 0.105); else if (i % 2) ribbonQ(line, P, k, 0.12, 0.106); }
+      for (const d of [1, -1]) {
+        const k = -d * 5.0;
+        if (!slipOff(x, d)) ribbonQ(line, P, k, 0.07, 0.105);
+        else if (i % 2) ribbonQ(line, P, k, 0.12, 0.106);
+      }
     }
     for (const sl of SLIPS) {
       const P = sl.l.map(([x, z]) => ({ x, z, y: 2 }));
-      normals(P); ribbonQ(sb, P, 0, 1.9, 0.03); ribbonQ(st, P, 0, 1.4, 0.088);
+      normals(P); ribbonQ(sb, P, 0, 2.1, 0.03); ribbonQ(st, P, 0, 1.55, 0.088);
       for (let i = 1; i < P.length; i++) {
         const seg = [P[i - 1], P[i]];
-        for (const e of [-1.25, 1.25]) {
+        for (const e of [-1.4, 1.4]) {
           const x = (seg[0].x + seg[1].x) / 2, p = seg[0], z = (seg[0].z + seg[1].z) / 2 + p.n[1] * e, off = (hwAt(x).z - z) * sl.d;
-          if (off > 4.7 && Math.abs(x - sl.xi) > 2.9) ribbonQ(sl_, seg, e, 0.06, 0.1);
+          if (off > 5.2 && Math.abs(x - sl.xi) > 6.5) ribbonQ(sl_, seg, e, 0.06, 0.1);
         }
       }
     }
     emit(base, 0x9d9a90); emit(sb, 0x9d9a90); emit(st, 0x3d4044); emit(sl_, 0xe4e0d0); emit(tar, 0x3d4044); emit(line, 0xe4e0d0);
-    for (const xi of EXITS) for (const d of [1, -1]) {
-      const z = hwAt(xi).z - d * 14;
-      for (const k of d > 0 ? [-1, 1] : [-1]) box(1.5, 0.02, 0.28, 0xeeeae0, xi + k * 0.9, 2.14, z + k * 2.3, 0, B);
+
+    /* dumbbell roundabouts at both exits */
+    for (const xi of EXITS) {
+      for (const d of [1, -1]) {
+        const rz = hwAt(xi).z - d * 16;
+        const discR = (r, lift, c) => { const g = new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2); put(g, c, xi, 2.0 + lift, rz, 0, B); };
+        discR(8.4, 0.05, 0x9d9a90);
+        discR(7.2, 0.12, 0x3d4044);
+        discR(3.3, 0.14, 0xd8d4c6);
+        discR(3.0, 0.17, 0x64793d);
+        cyl(0.25, 0.35, 1.2, 0x6b4a34, xi, 2.15, rz, 6);
+        put(new THREE.IcosahedronGeometry(1.1, 1), 0x5c8a40, xi, 3.8, rz, 0, B);
+      }
     }
+
+    /* median barrier, lane dashes, bridge decks, guardrails, and median lamps */
     hwLine.forEach((b, i) => {
       if (!i) return;
       const a = hwLine[i - 1], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, y = (a.y + b.y) / 2;
       const L = Math.hypot(b.x - a.x, b.z - a.z) + 0.1, ry = Math.atan2(b.x - a.x, b.z - a.z), br = a.br || b.br;
-      box(0.3, 0.75, L, 0xc9c6bc, x, y + 0.06, z, ry, B);
-      if (i % 3 === 0) for (const k of [-2.5, 2.5]) box(0.14, 0.02, 3, 0xeeeae0, x, y + 0.1, z + k, ry, B);
-      if (br) box(11, 0.6, L, 0x8f8b80, x, y - 0.58, z, ry, B);
-      if (br || y > 2.5) for (const k of [-5.35, 5.35]) {
+      box(0.34, 0.78, L, 0xc9c6bc, x, y + 0.06, z, ry, B);
+      if (i % 3 === 0) for (const k of [-2.8, 2.8]) box(0.14, 0.02, 3, 0xeeeae0, x, y + 0.1, z + k, ry, B);
+      if (br) box(12.6, 0.65, L, 0x8f8b80, x, y - 0.58, z, ry, B);
+      if (br || y > 2.5) for (const k of [-6.1, 6.1]) {
         box(0.3, 0.55, L, 0xc9c3b4, x, y, z + k, ry, B);
         box(0.1, 0.08, L, 0x6d757c, x, y + 0.9, z + k, ry, B);
         if (i % 2) box(0.08, 0.4, 0.08, 0x6d757c, x, y + 0.55, z + k, ry, B);
       }
-      if (br && i % 5 === 0 && !EXITS.some(e => Math.abs(x - e) < 9)) for (const k of [-3.4, 3.4]) box(1, y + 1.6, 1, 0x9a958a, x, -2.2, z + k, ry, B);
+      if (br && i % 5 === 0 && !EXITS.some(e => Math.abs(x - e) < 9)) for (const k of [-3.8, 3.8]) box(1, y + 1.6, 1, 0x9a958a, x, -2.2, z + k, ry, B);
+      if (i % 16 === 0 && Math.abs(x) < PORTAL - 12) {
+        cyl(0.1, 0.14, 5.4, 0x454c54, x, y + 0.7, z, 6);
+        box(0.1, 0.1, 2.6, 0x454c54, x, y + 6.0, z, ry + Math.PI / 2, B);
+        for (const s of [-1, 1]) {
+          box(0.5, 0.2, 0.5, 0xfff0c0, x, y + 5.85, z + s * 1.25, 0, glass);
+          lampGlow.push([x, y + 0.3, z + s * 1.25, 5.55]);
+        }
+      }
     });
-    for (const xi of EXITS) for (const k of [-7, 7]) { const a = hwAt(xi + k); box(1.1, a.y - 1.8, 11, 0xa9a498, xi + k, 1.3, a.z, 0, B); }
+
+    /* overpass abutments */
+    for (const xi of EXITS) for (const k of [-7.5, 7.5]) { const a = hwAt(xi + k); box(1.2, a.y - 1.8, 12.6, 0xa9a498, xi + k, 1.3, a.z, 0, B); }
+
+    /* overhead exit sign gantries */
+    const gantrySign = (gx, label, dir) => {
+      const a = hwAt(gx), y = a.y, z = a.z;
+      for (const s of [-6.5, 6.5]) cyl(0.18, 0.22, 6.2, 0x555c64, gx, y, z + s, 8);
+      box(0.28, 0.32, 13.4, 0x555c64, gx, y + 5.9, z, 0, B);
+      const t = brush(512, 128, (q, W, Ht) => {
+        q.fillStyle = '#18543d'; q.fillRect(0, 0, W, Ht);
+        q.strokeStyle = '#f4f2ea'; q.lineWidth = 6; q.strokeRect(8, 8, W - 16, Ht - 16);
+        q.fillStyle = '#f4f2ea'; q.font = 'bold 42px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
+        q.fillText(label, W / 2, Ht / 2, W - 36);
+      }, false);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 }));
+      m.position.set(gx - dir * 0.2, y + 5.7, z - dir * 2.8);
+      m.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      scene.add(m);
+    };
+    gantrySign(-74, 'EXIT 1 · TOWN CENTRE', 1);
+    gantrySign(62, 'EXIT 2 · INDUSTRY', 1);
+    gantrySign(192, 'EXIT 2 · INDUSTRY', -1);
+
+    /* upgraded tunnel portals */
     for (const k of [-1, 1]) {
       const x = k * (PORTAL - 1), z = hwAt(x).z;
-      for (const o of [-7, 0, 7]) box(2.4, 8, o ? 3 : 1, 0xb4afa2, x, 1.4, z + o, 0, B);
-      box(2.4, 3.2, 17, 0xb4afa2, x, 7, z, 0, B);
-      box(2.8, 0.5, 18, 0x8f8b80, x, 10.2, z, 0, B);
-      box(0.4, 5.4, 11.2, 0x0d0f11, x + k * 1.1, 1.9, z, 0, B);
-      for (const o of [-11.5, 11.5]) box(2, 6.5, 6, 0x9d998e, x + k * 0.4, 1.2, z + o, 0, B);
+      for (const o of [-7.5, 0, 7.5]) box(2.8, 8.4, o ? 3.2 : 1.0, 0xb4afa2, x, 1.4, z + o, 0, B);
+      box(2.8, 3.4, 18.6, 0xb4afa2, x, 7.2, z, 0, B);
+      box(3.2, 0.6, 19.6, 0x8f8b80, x, 10.6, z, 0, B);
+      box(0.5, 5.6, 12.6, 0x0b0d10, x + k * 1.2, 1.9, z, 0, B);
+      for (const o of [-12.5, 12.5]) box(2.4, 6.8, 6.5, 0x9d998e, x + k * 0.5, 1.2, z + o, 0, B);
+      for (const o of [-3.2, 3.2]) box(0.2, 0.35, 0.8, 0xffd58a, x + k * 0.9, 6.7, z + o, 0, glass);
     }
     const m = new THREE.Mesh(mergeGeometries(B), solidMesh.material);
     m.castShadow = m.receiveShadow = true;

@@ -341,7 +341,7 @@ export function createHud({
   $('tend').onclick = endTour;
 
   /* live minimap */
-  const MW = 400, MH = 300, mx = x => (x + 184) / 368 * MW, mz = z => (z + 138) / 276 * MH;
+  const MW = 400, MH = 300, mx = x => (x + 184) / 368 * MW, mz = z => (z + 140) / 315 * MH;
   const base = (() => {
     const c = document.createElement('canvas'); c.width = MW; c.height = MH;
     const q = c.getContext('2d');
@@ -382,7 +382,7 @@ export function createHud({
     mq.restore();
   }
   $('mapc').onclick = e => {
-    const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 368 - 184, z = (e.clientY - r.top) / r.height * 276 - 138;
+    const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 368 - 184, z = (e.clientY - r.top) / r.height * 315 - 140;
     if (uiTour) endTour();
     if (getState().mode === 'walk') {
       const n = nodes.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a);
